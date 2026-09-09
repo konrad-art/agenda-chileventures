@@ -1,0 +1,48 @@
+name: Deploy to production
+
+# Reemplaza la integración git nativa de Vercel, que no se pudo conectar: el
+# proyecto vive en la cuenta de Vercel `encomwalker` y este repo es de
+# `konrad-art`, así que Vercel no logra ver el repo para engancharse al push.
+# Acá el deploy lo dispara Actions con el CLI, que sí funciona.
+#
+# Requiere UN secret: VERCEL_TOKEN (vercel.com/account/tokens, con la cuenta
+# dueña del team encomwalkers-projects). Los dos IDs de abajo no son secretos
+# — son los mismos de .vercel/project.json, que está gitignoreado.
+#
+# Ojo: estos quedan como deployments de tipo CLI, no git. O sea no hay preview
+# por PR ni metadata de commit en el dashboard de Vercel; si alguna vez quieres
+# eso, hay que arreglar la integración nativa (ver HANDOFF).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: team_maCz8e45rnVpcdLhp9viPpTz
+      VERCEL_PROJECT_ID: prj_PEgLqPCK3ccSLZg8V6jdi7HAf9HJ
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar Vercel CLI
+        run: npm install --global vercel@59
+
+      # Build en Vercel (no acá): replica exactamente el deploy manual que ya
+      # funcionaba (`vercel --prod`), en vez de introducir un build local que
+      # podría diferir del de producción.
+      - name: Deploy a producción
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel deploy --prod --yes
