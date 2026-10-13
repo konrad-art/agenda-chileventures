@@ -127,6 +127,9 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [rescheduleData, setRescheduleData] = useState<{ datetime?: string; event_type_id?: string; duration?: number } | null>(null)
   const [rescheduleError, setRescheduleError] = useState('')
+  // Set when the reschedule link belongs to a meeting that already happened:
+  // instead of a dead end, offer booking a new one of the same type.
+  const [pastMeetingType, setPastMeetingType] = useState<string | null>(null)
 
   // Guest timezone: detected from browser, persisted in localStorage, overridable.
   const [guestTz, setGuestTzState] = useState<string>(HOST_TZ_FALLBACK)
@@ -218,6 +221,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
         )
         const data = await res.json()
         if (!res.ok || data.error) {
+          if (data.reason === 'past' && data.event_type_id) setPastMeetingType(data.event_type_id)
           setRescheduleError(data.error || 'Enlace inválido')
           setLoading(false)
           return
@@ -468,8 +472,19 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
           <div className="w-20 h-20 rounded-[20px] flex items-center justify-center text-4xl mx-auto mb-5" style={{ background: '#FFF5F5' }}>
             <span style={{ filter: 'drop-shadow(0 2px 4px rgba(194,80,80,0.2))' }}>&#9888;&#65039;</span>
           </div>
-          <div className="text-xl font-display mb-2">Enlace no válido</div>
-          <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{rescheduleError}</div>
+          <div className="text-xl font-display mb-2">{pastMeetingType ? 'Esta reunión ya pasó' : 'Enlace no válido'}</div>
+          <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            {pastMeetingType ? '¿Quieres juntarte de nuevo? Agenda una nueva reunión.' : rescheduleError}
+          </div>
+          {pastMeetingType && (
+            <a
+              href={`/${encodeURIComponent(pastMeetingType)}`}
+              className="inline-block mt-5 px-5 py-2.5 rounded-[10px] text-sm font-medium"
+              style={{ background: 'var(--accent)', color: '#fff' }}
+            >
+              Agendar una nueva reunión
+            </a>
+          )}
         </div>
       </div>
     )
