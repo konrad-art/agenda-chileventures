@@ -5,6 +5,9 @@
 // /p/{slug}            → selection view: lists all proposed slots, click one
 // /p/{slug}?t={idx}    → booking form with that slot pre-selected (via BookingPage)
 //
+// mode='forced' (cita forzada one-time): mismo listado, pero ?t= muestra
+// ForcedBookingForm (solo email) y la duración/título vienen del link.
+//
 // The slug acts as a capability token (no auth needed; whoever has the URL
 // can see the proposal). The edge function GET /proposed-link?slug=... pulls
 // the proposal + the event type details in one shot.
@@ -13,6 +16,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { EventType } from '@/lib/types'
 import BookingPage, { PreselectedSlot } from '@/components/BookingPage'
+import ForcedBookingForm from '@/components/ForcedBookingForm'
 import { CVLogoFull } from '@/components/CVLogo'
 import TimezoneSelector from '@/components/TimezoneSelector'
 import {
@@ -32,6 +36,9 @@ interface ProposalData {
   expires_at: string
   used_booking_id: string | null
   expired: boolean
+  mode?: 'standard' | 'forced'
+  duration_minutes?: number | null
+  title?: string | null
 }
 
 const DAYS_ES_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -73,6 +80,7 @@ export default function ProposedSlotLandingPage() {
   const [data, setData] = useState<ProposalData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [booked, setBooked] = useState<{ meet_link?: string | null; email: string } | null>(null)
 
   // Guest TZ — auto-detected from localStorage on first render (client only).
   const [guestTz, setGuestTz] = useState<string>(() => {
@@ -122,8 +130,12 @@ export default function ProposedSlotLandingPage() {
   const tzDiffer = !sameTz(guestTz, hostTz)
 
   // Selected slot when ?t= is present and valid.
+  const isForced = data?.mode === 'forced'
+  const forcedIdx =
+    isForced && tIdx !== null && !Number.isNaN(tIdx) && tIdx >= 0 && tIdx < (data?.slots.length ?? 0) ? tIdx : null
+
   const selectedPreselect: PreselectedSlot | null = useMemo(() => {
-    if (!data || tIdx === null) return null
+    if (!data || tIdx === null || data.mode === 'forced') return null
     if (Number.isNaN(tIdx) || tIdx < 0 || tIdx >= data.slots.length) return null
     if (!data.event_type) return null
     return {
@@ -145,6 +157,35 @@ export default function ProposedSlotLandingPage() {
           <div className="flex flex-col gap-2">
             {[1, 2, 3].map((i) => <div key={i} className="skeleton h-12 w-full rounded-[10px]" />)}
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ─── Cita forzada confirmada ────────────────────────────────────────
+  if (booked && data) {
+    const iso = forcedIdx !== null ? data.slots[forcedIdx] : null
+    return (
+      <div className="min-h-screen mesh-bg flex items-center justify-center p-4">
+        <div className="card p-6 sm:p-8 max-w-md w-full text-center animate-fade-in">
+          <div className="flex justify-center mb-5"><CVLogoFull height={18} /></div>
+          <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'var(--accent-light)' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div className="text-lg font-semibold mb-1">¡Reunión confirmada!</div>
+          {iso && (
+            <div className="text-sm capitalize mb-3" style={{ color: 'var(--text-secondary)' }}>
+              {formatDateLabel(iso, guestTz)} · {formatTimeInTz(iso, guestTz)}
+            </div>
+          )}
+          <div className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
+            Te llegó la invitación a <strong>{booked.email}</strong>.
+          </div>
+          {booked.meet_link && (
+            <a href={booked.meet_link} target="_blank" rel="noopener noreferrer" className="btn-primary inline-block !py-2.5">
+              Link de la videollamada
+            </a>
+          )}
         </div>
       </div>
     )
@@ -184,8 +225,50 @@ export default function ProposedSlotLandingPage() {
     return <BookingPage preselectedSlot={selectedPreselect} />
   }
 
-  // ─── Selection view (no ?t=, or invalid index) ──────────────────────
   const et = data.event_type
+  const headerTitle = isForced ? (data.title || et.name) : et.name
+  const headerDuration = isForced && data.duration_minutes ? data.duration_minutes : et.duration
+
+  // ─── Cita forzada: formulario solo email (?t=N) ─────────────────────
+  if (isForced && forcedIdx !== null) {
+    const iso = data.slots[forcedIdx]
+    return (
+      <div className="min-h-screen mesh-bg">
+        <div className="sticky top-0 z-50 floating-nav mx-2 sm:mx-4 mt-2 sm:mt-4 rounded-2xl px-4 sm:px-6 py-3 sm:py-3.5">
+          <CVLogoFull height={16} />
+        </div>
+        <div className="max-w-[480px] mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+          <button
+            onClick={() => router.push(`/p/${slug}`)}
+            className="text-xs mb-4 cursor-pointer border-none bg-transparent hover:underline"
+            style={{ color: 'var(--text-secondary)' }}
+          >‹ Elegir otro horario</button>
+          <div className="card p-5 sm:p-6">
+            <div className="text-xl font-display mb-1" style={{ letterSpacing: '-0.3px' }}>{headerTitle}</div>
+            <div className="text-sm capitalize" style={{ color: 'var(--text-secondary)' }}>
+              {formatDateLabel(iso, guestTz)} · {formatTimeInTz(iso, guestTz)} · {headerDuration} min
+            </div>
+            {tzDiffer && (
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                ({formatTimeInTz(iso, hostTz)} hora de Santiago)
+              </div>
+            )}
+            <div className="h-px my-5" style={{ background: 'var(--border)' }} />
+            <ForcedBookingForm
+              slug={data.slug}
+              eventTypeId={et.id}
+              datetime={iso}
+              guestTz={guestTz}
+              emailHint={data.guest_email_hint}
+              onBooked={setBooked}
+            />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ─── Selection view (no ?t=, or invalid index) ──────────────────────
   return (
     <div className="min-h-screen mesh-bg">
       <div className="sticky top-0 z-50 floating-nav mx-2 sm:mx-4 mt-2 sm:mt-4 rounded-2xl px-4 sm:px-6 py-3 sm:py-3.5">
@@ -199,8 +282,8 @@ export default function ProposedSlotLandingPage() {
             {et.emoji}
           </div>
           <div className="min-w-0">
-            <div className="text-2xl font-display" style={{ letterSpacing: '-0.3px' }}>{et.name}</div>
-            <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{et.duration} min &middot; Elige un horario</div>
+            <div className="text-2xl font-display" style={{ letterSpacing: '-0.3px' }}>{headerTitle}</div>
+            <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{headerDuration} min &middot; Elige un horario</div>
           </div>
         </div>
 
@@ -251,10 +334,12 @@ export default function ProposedSlotLandingPage() {
           })}
         </div>
 
-        {/* Fallback link */}
-        <div className="text-center mt-6 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-          ¿No te sirve ninguna? <a href={`/${et.id}`} className="hover:underline" style={{ color: 'var(--accent)' }}>Ver todos los horarios</a>
-        </div>
+        {/* Fallback link (no aplica a citas forzadas: el calendario normal no muestra estos horarios) */}
+        {!isForced && (
+          <div className="text-center mt-6 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+            ¿No te sirve ninguna? <a href={`/${et.id}`} className="hover:underline" style={{ color: 'var(--accent)' }}>Ver todos los horarios</a>
+          </div>
+        )}
 
         {/* Expiration footer */}
         <div className="text-center mt-2 text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
