@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { Config, EventType, ExtraField } from '@/lib/types'
 import { renderTemplate, validateTemplate, TemplateContext } from '@/lib/calendarTemplate'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
+import ForcedSlotsModal from '@/components/ForcedSlotsModal'
 
 type EditingEventType = Omit<EventType, 'sort_order'> & { sort_order?: number }
 
@@ -288,6 +289,7 @@ export default function SettingsPage() {
 
   // Which event type is currently the target of the "Link Email" modal (null = closed)
   const [linkEmailFor, setLinkEmailFor] = useState<EventType | null>(null)
+  const [forcedFor, setForcedFor] = useState<EventType | null>(null)
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://agenda-chileventures.vercel.app'
 
@@ -840,6 +842,13 @@ export default function SettingsPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                   Link email
                 </button>
+                {/* Cita forzada — one-time, ignora disponibilidad */}
+                <button onClick={() => setForcedFor(et)}
+                  className="btn-sm inline-flex items-center gap-1"
+                  title="Cita one-time que ignora tu disponibilidad (solo pide email)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  Cita forzada
+                </button>
                 <div className="w-px h-6 mx-1 hidden sm:block" style={{ background: 'var(--border)' }} />
                 <button onClick={() => toggleActive(et)} className="btn-sm">
                   {et.is_active ? 'Desactivar' : 'Activar'}
@@ -906,6 +915,15 @@ export default function SettingsPage() {
           eventType={linkEmailFor}
           config={config}
           onClose={() => setLinkEmailFor(null)}
+        />
+      )}
+
+      {/* Cita forzada modal (admin) */}
+      {forcedFor && config && (
+        <ForcedSlotsModal
+          eventType={forcedFor}
+          config={config}
+          onClose={() => setForcedFor(null)}
         />
       )}
     </div>

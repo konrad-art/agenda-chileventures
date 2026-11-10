@@ -58,6 +58,7 @@ export interface Booking {
   google_event_id: string | null
   reschedule_token?: string
   created_at: string
+  forced?: boolean
   event_types?: EventType
 }
 

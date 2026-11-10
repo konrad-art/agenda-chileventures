@@ -14,16 +14,20 @@
 // UX: loads config + event type, then immediately renders ProposedSlotsModal
 // (which uses fixed positioning and overlays everything). onClose → back to
 // /admin/settings.
+//
+// ?mode=forced → abre ForcedSlotsModal (cita forzada one-time, ignora disponibilidad).
 
 import { useEffect, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { Config, EventType } from '@/lib/types'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
+import ForcedSlotsModal from '@/components/ForcedSlotsModal'
 
 export default function AdminLinkEmailPage() {
   const params = useParams()
   const router = useRouter()
+  const isForced = useSearchParams().get('mode') === 'forced'
   const eventTypeId = params.eventType as string
 
   const [config, setConfig] = useState<Config | null>(null)
@@ -83,10 +87,18 @@ export default function AdminLinkEmailPage() {
   return (
     // The modal uses fixed inset-0 so it overlays the admin nav + this empty bg.
     // onClose sends back to settings (natural next step after generating a link).
-    <ProposedSlotsModal
-      eventType={eventType}
-      config={config}
-      onClose={() => router.push('/admin/settings')}
-    />
+    isForced ? (
+      <ForcedSlotsModal
+        eventType={eventType}
+        config={config}
+        onClose={() => router.push('/admin/settings')}
+      />
+    ) : (
+      <ProposedSlotsModal
+        eventType={eventType}
+        config={config}
+        onClose={() => router.push('/admin/settings')}
+      />
+    )
   )
 }

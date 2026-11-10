@@ -187,7 +187,16 @@ export default function AdminPage() {
                 <div className="hidden sm:block h-12 w-px" style={{ background: 'var(--border)' }} />
 
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-[15px]">{b.name}</div>
+                  <div className="font-semibold text-[15px] flex items-center gap-2">
+                    {b.name}
+                    {b.forced && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px]"
+                        style={{ background: '#fef3c7', color: '#92400e' }}
+                        title="Cita forzada: se agendó ignorando tu disponibilidad">
+                        ⚡ Forzada
+                      </span>
+                    )}
+                  </div>
                   <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{b.email}</div>
                   {b.extras?.startup && (
                     <div className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>&#127970; {b.extras.startup}</div>
