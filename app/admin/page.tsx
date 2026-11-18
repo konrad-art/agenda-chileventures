@@ -196,6 +196,13 @@ export default function AdminPage() {
                         ⚡ Forzada
                       </span>
                     )}
+                    {b.event_tag && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px]"
+                        style={{ background: '#fef3c7', color: '#92400e' }}
+                        title="Evento de origen del link QR">
+                        📍 {b.event_tag}
+                      </span>
+                    )}
                   </div>
                   <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{b.email}</div>
                   {b.extras?.startup && (

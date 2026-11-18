@@ -9,6 +9,7 @@ import TimezoneSelector from '@/components/TimezoneSelector'
 import { detectTimezone, wallTimeInTzToDate, formatTimeInTz, sameTz, HOST_TZ_FALLBACK } from '@/lib/timezone'
 import { useIsAdmin } from '@/lib/useIsAdmin'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
+import { isDayBeforeWindowEnd } from '@/lib/windowLink'
 
 const TZ_STORAGE_KEY = 'agenda_guest_tz_v1'
 
@@ -95,13 +96,21 @@ export interface PreselectedSlot {
   guestEmailHint?: string | null
 }
 
+// Link QR "window": el tipo viene fijo por filterType; el calendario solo
+// habilita días anteriores a windowEnd (ISO, calculado por el backend).
+export interface ProposedWindow {
+  slug: string
+  windowEnd: string
+}
+
 interface Props {
   filterType?: string
   rescheduleToken?: string
   preselectedSlot?: PreselectedSlot
+  proposedWindow?: ProposedWindow
 }
 
-export default function BookingPage({ filterType, rescheduleToken, preselectedSlot }: Props) {
+export default function BookingPage({ filterType, rescheduleToken, preselectedSlot, proposedWindow }: Props) {
   const { isAdmin } = useIsAdmin()
   // Which event type is currently the target of the admin-only "Link Email" modal.
   const [linkEmailFor, setLinkEmailFor] = useState<EventType | null>(null)
@@ -154,6 +163,12 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
   const [loadingMonth, setLoadingMonth] = useState(false)
 
   const isReschedule = !!rescheduleToken
+
+  // Inicio del día (00:00 en TZ del host) dentro de la ventana del link QR.
+  // Sin proposedWindow siempre true (comportamiento actual).
+  const isDayInWindow = (y: number, m0: number, d: number): boolean =>
+    !proposedWindow ||
+    isDayBeforeWindowEnd(wallTimeInTzToDate(y, m0 + 1, d, 0, 0, hostTz), proposedWindow.windowEnd)
 
   // Load data from Supabase
   useEffect(() => {
@@ -417,7 +432,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
               // When the guest arrived via a proposed-slot email, pass the slug
               // so the book function can verify the slot was offered and mark
               // the link as used. Fase 5 will wire the backend validation.
-              ...(preselectedSlot ? { proposed_link_slug: preselectedSlot.proposedLinkSlug } : {}),
+              ...(preselectedSlot ? { proposed_link_slug: preselectedSlot.proposedLinkSlug } : proposedWindow ? { proposed_link_slug: proposedWindow.slug } : {}),
             }),
           }
         )
@@ -714,6 +729,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                       className="w-9 h-9 rounded-[10px] border flex items-center justify-center cursor-pointer bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-alt)] transition-all duration-200"
                       style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>&lsaquo;</button>
                     <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}
+                      disabled={!isDayInWindow(calMonth.getFullYear(), calMonth.getMonth() + 1, 1)}
                       className="w-9 h-9 rounded-[10px] border flex items-center justify-center cursor-pointer bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-alt)] transition-all duration-200"
                       style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>&rsaquo;</button>
                   </div>
@@ -726,7 +742,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                   {getCalendarDays(calMonth).map((cd, i) => {
                     const date = new Date(calMonth.getFullYear(), cd.month, cd.day)
                     const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
-                    const avail = !cd.otherMonth && isDateAvailable(config, date) && !fullyBookedDates.has(dateKey)
+                    const avail = !cd.otherMonth && isDateAvailable(config, date) && !fullyBookedDates.has(dateKey) && isDayInWindow(date.getFullYear(), date.getMonth(), date.getDate())
                     const isToday = !cd.otherMonth && isSameDay(date, new Date())
                     const isSel = selectedDate && !cd.otherMonth && isSameDay(date, selectedDate)
                     const isFullyBooked = !cd.otherMonth && isDateAvailable(config, date) && fullyBookedDates.has(dateKey)

@@ -36,7 +36,9 @@ interface ProposalData {
   expires_at: string
   used_booking_id: string | null
   expired: boolean
-  mode?: 'standard' | 'forced'
+  mode?: 'standard' | 'forced' | 'window'
+  window_days?: number | null
+  window_end?: string | null
   duration_minutes?: number | null
   title?: string | null
 }
@@ -223,6 +225,11 @@ export default function ProposedSlotLandingPage() {
   // ─── Booking form (slot pre-selected via ?t=N) ──────────────────────
   if (selectedPreselect) {
     return <BookingPage preselectedSlot={selectedPreselect} />
+  }
+
+  // ─── Link QR con ventana de días: calendario normal acotado ─────────
+  if (data.mode === 'window' && data.window_end) {
+    return <BookingPage filterType={data.event_type.id} proposedWindow={{ slug: data.slug, windowEnd: data.window_end }} />
   }
 
   const et = data.event_type

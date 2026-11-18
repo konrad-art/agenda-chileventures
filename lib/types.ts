@@ -59,6 +59,7 @@ export interface Booking {
   reschedule_token?: string
   created_at: string
   forced?: boolean
+  event_tag?: string | null
   event_types?: EventType
 }
 
