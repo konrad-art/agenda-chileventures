@@ -12,7 +12,7 @@ import {
   DAYS_ES, MONTHS_ES, isSameDay,
 } from '@/lib/helpers'
 import { wallTimeInTzToDate, HOST_TZ_FALLBACK } from '@/lib/timezone'
-import { supabase } from '@/lib/supabase'
+import { supabase, adminAvailabilityHeaders } from '@/lib/supabase'
 import { buildProposalEmail, copyProposalToClipboard } from '@/lib/proposalEmail'
 
 interface BusySlot { start: string; end: string }
@@ -112,8 +112,9 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
           `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/availability-month`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await adminAvailabilityHeaders(),
             body: JSON.stringify({
+              extended: true, // admin: sin tope de días futuros
               year: calMonth.getFullYear(),
               month: calMonth.getMonth() + 1,
               event_type_id: eventType.id,
@@ -166,8 +167,9 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
           `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/availability`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await adminAvailabilityHeaders(),
             body: JSON.stringify({
+              extended: true, // admin: sin tope de días futuros
               date: selectedDate!.toISOString(),
               event_type_id: eventType.id,
             }),
@@ -368,7 +370,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
               <div className="grid grid-cols-7 gap-1">
                 {calendarDays.map((cd, i) => {
                   const date = new Date(calMonth.getFullYear(), cd.month, cd.day)
-                  const dateInRange = !cd.otherMonth && isDateAvailable(config, date)
+                  const dateInRange = !cd.otherMonth && isDateAvailable(config, date, { unlimited: true })
                   const key = dayKey(date)
                   const isFullyBusy = fullyBusyDates.has(key)
                   const available = dateInRange && !isFullyBusy

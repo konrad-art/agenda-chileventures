@@ -50,15 +50,19 @@ export function isSlotBooked(bookings: Booking[], date: Date, slot: TimeSlot, du
   })
 }
 
-export function isDateAvailable(config: Config, date: Date) {
+// unlimited: el admin armando un link propuesto puede elegir cualquier fecha
+// futura (sin el tope max_days_ahead, que es para la reserva pública).
+export function isDateAvailable(config: Config, date: Date, opts?: { unlimited?: boolean }) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const d = new Date(date)
   d.setHours(0, 0, 0, 0)
   if (d < today) return false
-  const maxDate = new Date(today)
-  maxDate.setDate(maxDate.getDate() + config.max_days_ahead)
-  if (d > maxDate) return false
+  if (!opts?.unlimited) {
+    const maxDate = new Date(today)
+    maxDate.setDate(maxDate.getDate() + config.max_days_ahead)
+    if (d > maxDate) return false
+  }
   return config.working_days.includes(d.getDay())
 }
 

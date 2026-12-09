@@ -11,7 +11,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Config, EventType } from '@/lib/types'
 import { getCalendarDays, DAYS_ES, MONTHS_ES, isSameDay } from '@/lib/helpers'
 import { wallTimeInTzToDate, formatTimeInTz, HOST_TZ_FALLBACK } from '@/lib/timezone'
-import { supabase } from '@/lib/supabase'
+import { supabase, adminAvailabilityHeaders } from '@/lib/supabase'
 import { buildProposalEmail, copyProposalToClipboard } from '@/lib/proposalEmail'
 import { forcedTimeGrid, slotConflicts, buildWhatsappText, BusyBlock } from '@/lib/forcedSlots'
 
@@ -97,8 +97,9 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
           `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/availability-month`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await adminAvailabilityHeaders(),
             body: JSON.stringify({
+              extended: true, // admin: sin tope de días futuros
               year: calMonth.getFullYear(),
               month: calMonth.getMonth() + 1,
               event_type_id: eventType.id,
