@@ -14,6 +14,7 @@ export function CVLogoFull({
     <Image
       src="/logo-chileventures.png"
       alt="Chile Ventures"
+      className="cv-logo"
       width={width}
       height={height}
       priority
@@ -30,7 +31,7 @@ export function CVMark({ size = 40, className }: { size?: number; className?: st
       alt="Chile Ventures"
       width={size * 3}
       height={size}
-      className={className}
+      className={`cv-logo ${className ?? ''}`}
       style={{ height: size, width: 'auto' }}
     />
   )
