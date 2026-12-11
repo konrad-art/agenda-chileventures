@@ -19,6 +19,7 @@ import BookingPage, { PreselectedSlot } from '@/components/BookingPage'
 import ForcedBookingForm from '@/components/ForcedBookingForm'
 import { CVLogoFull } from '@/components/CVLogo'
 import TimezoneSelector from '@/components/TimezoneSelector'
+import { groupSlotsByDay } from '@/lib/calendarUi'
 import {
   detectTimezone, formatTimeInTz, sameTz, HOST_TZ_FALLBACK,
 } from '@/lib/timezone'
@@ -172,7 +173,7 @@ export default function ProposedSlotLandingPage() {
         <div className="card p-6 sm:p-8 max-w-md w-full text-center animate-fade-in">
           <div className="flex justify-center mb-5"><CVLogoFull height={18} /></div>
           <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'var(--accent-light)' }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
           <div className="text-lg font-semibold mb-1">¡Reunión confirmada!</div>
           {iso && (
@@ -306,45 +307,35 @@ export default function ProposedSlotLandingPage() {
           <TimezoneSelector value={guestTz} onChange={handleTzChange} hostTz={hostTz} />
         </div>
 
-        {/* Slot list */}
-        <div className="flex flex-col gap-2.5">
-          {data.slots.map((iso, idx) => {
-            const dateLabel = formatDateLabel(iso, guestTz)
-            const timeGuest = formatTimeInTz(iso, guestTz)
-            const timeHost = formatTimeInTz(iso, hostTz)
-            return (
-              <button
-                key={iso}
-                onClick={() => router.push(`/p/${slug}?t=${idx}`)}
-                className="text-left p-4 sm:p-5 rounded-[14px] border-2 transition-all hover:shadow-md hover:-translate-y-0.5"
-                style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[15px] capitalize">{dateLabel}</div>
-                    <div className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                      {timeGuest}
-                      {tzDiffer && (
-                        <span className="ml-2 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                          ({timeHost} hora de Santiago)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-sm font-semibold inline-flex items-center gap-1" style={{ color: 'var(--accent)' }}>
-                    Reservar
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                  </div>
-                </div>
-              </button>
-            )
-          })}
+        {/* Horarios agrupados por día */}
+        <div className="flex flex-col gap-5">
+          {groupSlotsByDay(data.slots, guestTz).map((g) => (
+            <div key={g.dayLabel}>
+              <div className="text-[15px] font-semibold mb-2 first-letter:uppercase">{g.dayLabel}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {g.items.map(({ iso, idx }) => (
+                  <button
+                    key={iso}
+                    onClick={() => router.push(`/p/${slug}?t=${idx}`)}
+                    className="ui-slot !min-h-[44px] !rounded-[10px] text-[15px]"
+                    data-state="free"
+                    title={tzDiffer ? `${formatTimeInTz(iso, hostTz)} hora de Santiago` : undefined}
+                  >
+                    <span>{formatTimeInTz(iso, guestTz)}</span>
+                    {tzDiffer && (
+                      <span className="ui-slot-sub">{formatTimeInTz(iso, hostTz)} hora de Santiago</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Fallback link (no aplica a citas forzadas: el calendario normal no muestra estos horarios) */}
         {!isForced && (
           <div className="text-center mt-6 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-            ¿No te sirve ninguna? <a href={`/${et.id}`} className="hover:underline" style={{ color: 'var(--accent)' }}>Ver todos los horarios</a>
+            ¿No te sirve ninguna? <a href={`/${et.id}`} className="hover:underline font-semibold" style={{ color: 'var(--accent-text)' }}>Ver todos los horarios</a>
           </div>
         )}
 
