@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 
 export type SlotState = 'free' | 'busy' | 'conflict' | 'selected' | 'conflictSelected'
 
-export interface SlotItem { key: string; label: string; sublabel?: string; state: SlotState }
+export interface SlotItem { key: string; label: string; sublabel?: string; state: SlotState; title?: string }
 
 export default function SlotGrid({
   slots, onToggle, title, backLabel, onBack, legend, emptyText, columns = 4,
@@ -35,6 +35,7 @@ export default function SlotGrid({
               className="ui-slot"
               data-state={s.state}
               disabled={s.state === 'busy'}
+              title={s.title}
               aria-pressed={s.state === 'selected' || s.state === 'conflictSelected'}
               onClick={() => onToggle(s.key)}
             >
