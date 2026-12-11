@@ -160,7 +160,7 @@ export default function AdminPage() {
       ) : bookings.length === 0 ? (
         <div className="card p-12 text-center animate-scale-in">
           <div className="empty-state-icon">
-            <span style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.06))' }}>&#128237;</span>
+            <span>&#128237;</span>
           </div>
           <div className="font-semibold">No hay reservas {filter === 'upcoming' ? 'próximas' : filter === 'past' ? 'pasadas' : 'canceladas'}</div>
           <div className="text-sm mt-1.5" style={{ color: 'var(--text-tertiary)' }}>
@@ -191,14 +191,14 @@ export default function AdminPage() {
                     {b.name}
                     {b.forced && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px]"
-                        style={{ background: '#fef3c7', color: '#92400e' }}
+                        style={{ background: 'var(--warn-fill)', color: 'var(--warn-text)' }}
                         title="Cita forzada: se agendó ignorando tu disponibilidad">
                         ⚡ Forzada
                       </span>
                     )}
                     {b.event_tag && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px]"
-                        style={{ background: '#fef3c7', color: '#92400e' }}
+                        style={{ background: 'var(--warn-fill)', color: 'var(--warn-text)' }}
                         title="Evento de origen del link QR">
                         📍 {b.event_tag}
                       </span>
@@ -221,7 +221,7 @@ export default function AdminPage() {
                         <button onClick={() => handleCancel(b.id)}
                           disabled={cancellingId === b.id}
                           className="btn-sm"
-                          style={{ background: 'var(--error)', color: 'white', borderColor: 'var(--error)', fontFamily: 'inherit', opacity: cancellingId === b.id ? 0.6 : 1 }}>
+                          style={{ background: 'var(--error)', color: 'var(--surface)', borderColor: 'var(--error)', fontFamily: 'inherit', opacity: cancellingId === b.id ? 0.6 : 1 }}>
                           {cancellingId === b.id ? 'Cancelando…' : 'Confirmar cancelación'}
                         </button>
                         <button onClick={() => { setCancelConfirm(null); setCancelError(null) }}

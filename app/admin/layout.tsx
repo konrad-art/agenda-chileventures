@@ -64,14 +64,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Floating Admin Nav */}
       <div className="sticky top-0 z-50 floating-nav mx-2 sm:mx-4 mt-2 sm:mt-4 rounded-2xl px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[12px] flex items-center justify-center text-white font-bold text-lg" style={{ background: 'var(--accent)' }}>K</div>
+          <div className="w-9 h-9 rounded-[12px] flex items-center justify-center font-bold text-lg" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>K</div>
           <div className="hidden sm:block">
             <div className="font-semibold text-[15px] leading-tight">Agenda</div>
             <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>Admin</div>
           </div>
         </div>
 
-        <div className="flex items-center gap-0.5 sm:gap-1 p-1 rounded-[12px]" style={{ background: 'rgba(235,241,247,0.6)' }}>
+        <div className="flex items-center gap-0.5 sm:gap-1 p-1 rounded-[12px]" style={{ background: 'var(--surface-alt)' }}>
           {navItems.map(item => (
             <button
               key={item.path}

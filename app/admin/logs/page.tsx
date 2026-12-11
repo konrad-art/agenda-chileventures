@@ -173,8 +173,8 @@ export default function LogsPage() {
 
       {/* Health Details */}
       {health && health.status === 'degraded' && (
-        <div className="rounded-[16px] border p-5 mb-6 animate-scale-in" style={{ background: '#FFF5F5', borderColor: '#E8B4B4' }}>
-          <div className="font-semibold mb-3" style={{ color: '#C25050' }}>Problemas detectados:</div>
+        <div className="rounded-[16px] border p-5 mb-6 animate-scale-in" style={{ background: 'var(--error-light)', borderColor: 'var(--error-border)' }}>
+          <div className="font-semibold mb-3" style={{ color: 'var(--error)' }}>Problemas detectados:</div>
           {health.checks.filter(c => c.status === 'error').map((c, i) => (
             <div key={i} className="text-sm mb-1">
               <strong>{c.name}:</strong> {c.detail || 'Error'}
@@ -234,7 +234,7 @@ export default function LogsPage() {
       ) : logs.length === 0 ? (
         <div className="rounded-[20px] border p-12 text-center animate-scale-in" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
           <div className="w-16 h-16 rounded-[18px] flex items-center justify-center text-3xl mx-auto mb-4" style={{ background: 'var(--surface-alt)' }}>
-            <span style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.06))' }}>{'\uD83D\uDCCB'}</span>
+            <span>{'\uD83D\uDCCB'}</span>
           </div>
           <div className="font-semibold">No hay logs {filter !== 'all' ? `de tipo "${filter}"` : ''}</div>
         </div>

@@ -176,7 +176,7 @@ function TemplateEditor({
           </div>
         )}
         {titleHasPII && (
-          <div className="text-xs mt-1 flex items-center gap-1.5 px-3 py-2 rounded-[8px]" style={{ background: '#FEF3C7', color: '#92400E' }}>
+          <div className="text-xs mt-1 flex items-center gap-1.5 px-3 py-2 rounded-[8px]" style={{ background: 'var(--warn-fill)', color: 'var(--warn-text)' }}>
             <span>&#9888;</span> El email o teléfono aparecerá en el título visible del calendario
           </div>
         )}
@@ -599,7 +599,7 @@ export default function SettingsPage() {
             <button onClick={() => updateEditingField('is_active', !editingType.is_active)}
               className="relative w-11 h-6 rounded-full border-none cursor-pointer transition-all"
               style={{ background: editingType.is_active ? 'var(--accent)' : 'var(--border-strong)' }}>
-              <div className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
+              <div className="absolute top-0.5 w-5 h-5 rounded-full bg-[#FFFFFF] shadow transition-all"
                 style={{ left: editingType.is_active ? '22px' : '2px' }} />
             </button>
             <span className="text-sm font-medium">{editingType.is_active ? 'Activo — visible para agendar' : 'Inactivo — oculto'}</span>
@@ -653,7 +653,7 @@ export default function SettingsPage() {
                       </label>
                       <button onClick={() => removeExtraField(i)}
                         className="text-xs font-semibold cursor-pointer bg-transparent border-none"
-                        style={{ color: '#C25050', fontFamily: 'inherit' }}>
+                        style={{ color: 'var(--error)', fontFamily: 'inherit' }}>
                         Eliminar campo
                       </button>
                     </div>
@@ -860,7 +860,7 @@ export default function SettingsPage() {
                 {deleteConfirm === et.id ? (
                   <div className="flex items-center gap-1">
                     <button onClick={() => deleteEventType(et.id)}
-                      className="btn-sm !bg-[var(--error)] !text-white !border-[var(--error)]">
+                      className="btn-sm !bg-[var(--error)] !text-[var(--surface)] !border-[var(--error)]">
                       Confirmar
                     </button>
                     <button onClick={() => setDeleteConfirm(null)} className="btn-sm">No</button>
