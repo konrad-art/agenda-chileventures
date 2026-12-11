@@ -3,9 +3,11 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Config, EventType, TimeSlot } from '@/lib/types'
-import { DAYS_ES, MONTHS_ES, generateTimeSlots, isSameDay, isDateAvailable, getCalendarDays } from '@/lib/helpers'
+import { DAYS_ES, MONTHS_ES, generateTimeSlots, isSameDay, isDateAvailable } from '@/lib/helpers'
 import { CVLogoFull, CVMark } from '@/components/CVLogo'
 import TimezoneSelector from '@/components/TimezoneSelector'
+import MonthCalendar from '@/components/ui/MonthCalendar'
+import SlotGrid from '@/components/ui/SlotGrid'
 import { detectTimezone, wallTimeInTzToDate, formatTimeInTz, sameTz, HOST_TZ_FALLBACK } from '@/lib/timezone'
 import { useIsAdmin } from '@/lib/useIsAdmin'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
@@ -484,8 +486,8 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
     return (
       <div className="min-h-screen flex items-center justify-center mesh-bg">
         <div className="text-center animate-scale-in">
-          <div className="w-20 h-20 rounded-[20px] flex items-center justify-center text-4xl mx-auto mb-5" style={{ background: '#FFF5F5' }}>
-            <span style={{ filter: 'drop-shadow(0 2px 4px rgba(194,80,80,0.2))' }}>&#9888;&#65039;</span>
+          <div className="w-20 h-20 rounded-[20px] flex items-center justify-center text-4xl mx-auto mb-5" style={{ background: 'var(--error-light)' }}>
+            <span>&#9888;&#65039;</span>
           </div>
           <div className="text-xl font-display mb-2">{pastMeetingType ? 'Esta reunión ya pasó' : 'Enlace no válido'}</div>
           <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>
@@ -495,7 +497,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
             <a
               href={`/${encodeURIComponent(pastMeetingType)}`}
               className="inline-block mt-5 px-5 py-2.5 rounded-[10px] text-sm font-medium"
-              style={{ background: 'var(--accent)', color: '#fff' }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               Agendar una nueva reunión
             </a>
@@ -520,7 +522,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
             <button
               onClick={() => window.location.reload()}
               className="px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer border-none"
-              style={{ background: 'var(--accent)', color: '#fff' }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               Recargar página
             </button>
@@ -596,7 +598,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
 
           {/* ─── Sidebar ─── */}
           <div className="p-5 sm:p-8 border-b md:border-b-0 md:border-r flex flex-col gap-4 sm:gap-6" style={{ borderColor: 'var(--border)' }}>
-            <CVMark size={44} />
+            <CVMark size={44} className="hidden md:block" />
             <div>
               <div className="font-display text-[22px]" style={{ letterSpacing: '-0.3px' }}>{config.name}</div>
               <div className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>{config.title}</div>
@@ -606,8 +608,8 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
             <div className="h-px hidden md:block" style={{ background: 'var(--border)' }} />
 
             {isReschedule && (
-              <div className="px-4 py-3 rounded-[14px] text-sm font-semibold glass-card" style={{ color: 'var(--accent)', borderColor: 'rgba(45,140,194,0.2)' }}>
-                <span style={{ filter: 'drop-shadow(0 1px 2px rgba(45,140,194,0.2))' }}>&#128260;</span> Reagendando reunión
+              <div className="px-4 py-3 rounded-[14px] text-sm font-semibold glass-card" style={{ color: 'var(--accent-text)', borderColor: 'var(--accent-light)' }}>
+                <span>&#128260;</span> Reagendando reunión
               </div>
             )}
 
@@ -635,12 +637,12 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                 <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>
                   Tipo de reunión
                 </div>
-                <div className="flex md:flex-col gap-2.5 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0 stagger-children">
+                <div className="flex flex-col gap-2.5 stagger-children">
                   {displayTypes.map((et) => (
                     <div
                       key={et.id}
-                      className={`event-card relative flex items-center gap-3.5 p-4 rounded-[16px] border-2 min-w-[200px] md:min-w-0 shrink-0 md:shrink cursor-pointer ${selectedType?.id === et.id ? 'border-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'}`}
-                      style={selectedType?.id === et.id ? { background: 'var(--accent-light)', boxShadow: '0 4px 16px rgba(45,140,194,0.08)' } : {}}
+                      className={`event-card relative items-center gap-3.5 p-4 rounded-[16px] border-2 cursor-pointer ${step !== 'type' && selectedType?.id !== et.id ? 'hidden md:flex' : 'flex'} ${selectedType?.id === et.id ? 'border-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'}`}
+                      style={selectedType?.id === et.id ? { background: 'var(--accent-light)' } : {}}
                       onClick={() => {
                         setSelectedType(et)
                         setStep('date')
@@ -652,17 +654,19 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                         setFullyBookedDates(new Set())
                       }}
                     >
-                      <div className={`text-2xl w-12 h-12 flex items-center justify-center rounded-[14px] ${selectedType?.id === et.id ? 'bg-[rgba(45,140,194,0.12)]' : 'bg-[var(--surface-alt)]'}`}
-                        style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.06))' }}>
+                      <div className={`text-2xl w-12 h-12 flex items-center justify-center rounded-[14px] ${selectedType?.id === et.id ? 'bg-[var(--surface)]' : 'bg-[var(--surface-alt)]'}`}>
                         {et.emoji}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold text-[15px]">{et.name}</div>
                         <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{et.duration} min</div>
                         {et.description && (
                           <div className="text-xs mt-1 truncate" style={{ color: 'var(--text-tertiary)' }}>{et.description}</div>
                         )}
                       </div>
+                      {!isAdmin && (
+                        <span className="md:hidden text-lg" aria-hidden style={{ color: 'var(--text-tertiary)' }}>›</span>
+                      )}
                       {/* Admin-only: open Link-Email modal. stopPropagation so the
                           parent card's onClick (which starts the booking flow) doesn't fire. */}
                       {isAdmin && (
@@ -688,9 +692,9 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
 
             {/* Step: Select Type */}
             {step === 'type' && (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-20 animate-fade-in">
-                <div className="empty-state-icon">
-                  <span style={{ filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.08))' }}>&#128197;</span>
+              <div className="flex-1 flex flex-col items-center justify-start md:justify-center text-center py-10 animate-fade-in">
+                <div className="empty-state-icon hidden md:flex">
+                  <span>&#128197;</span>
                 </div>
                 <div className="text-lg font-display">Selecciona un tipo de reunión</div>
                 <div className="text-sm mt-1.5 max-w-[260px]" style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
@@ -712,49 +716,29 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                   </button>
                 )}
 
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex items-center gap-3">
-                    <div className="text-xl font-display" style={{ letterSpacing: '-0.2px' }}>
-                      {MONTHS_ES[calMonth.getMonth()]} {calMonth.getFullYear()}
+                <div className="relative mb-6">
+                  {loadingMonth && (
+                    <div className="absolute right-[84px] top-[6px] flex items-center gap-1.5 text-xs font-medium animate-fade-in" style={{ color: 'var(--text-secondary)' }}>
+                      <div className="w-3 h-3 rounded-full border-2 border-[var(--border)] border-t-[var(--accent)] animate-spin" />
+                      <span className="hidden sm:inline">Verificando…</span>
                     </div>
-                    {loadingMonth && (
-                      <div className="flex items-center gap-1.5 text-xs font-medium animate-fade-in" style={{ color: 'var(--text-tertiary)' }}>
-                        <div className="w-3 h-3 rounded-full border-2 border-[var(--border)] border-t-[var(--accent)] animate-spin" />
-                        <span className="hidden sm:inline">Verificando...</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-1.5">
-                    <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))}
-                      className="w-9 h-9 rounded-[10px] border flex items-center justify-center cursor-pointer bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-alt)] transition-all duration-200"
-                      style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>&lsaquo;</button>
-                    <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}
-                      disabled={!isDayInWindow(calMonth.getFullYear(), calMonth.getMonth() + 1, 1)}
-                      className="w-9 h-9 rounded-[10px] border flex items-center justify-center cursor-pointer bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-alt)] transition-all duration-200"
-                      style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>&rsaquo;</button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 mb-6">
-                  {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => (
-                    <div key={d} className="text-center text-xs font-semibold uppercase tracking-wider py-2" style={{ color: 'var(--text-tertiary)' }}>{d}</div>
-                  ))}
-                  {getCalendarDays(calMonth).map((cd, i) => {
-                    const date = new Date(calMonth.getFullYear(), cd.month, cd.day)
-                    const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
-                    const avail = !cd.otherMonth && isDateAvailable(config, date) && !fullyBookedDates.has(dateKey) && isDayInWindow(date.getFullYear(), date.getMonth(), date.getDate())
-                    const isToday = !cd.otherMonth && isSameDay(date, new Date())
-                    const isSel = selectedDate && !cd.otherMonth && isSameDay(date, selectedDate)
-                    const isFullyBooked = !cd.otherMonth && isDateAvailable(config, date) && fullyBookedDates.has(dateKey)
-                    return (
-                      <div key={i}
-                        className={`mini-cal-day ${cd.otherMonth ? 'other-month' : ''} ${!avail && !cd.otherMonth ? 'disabled' : ''} ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''} ${isFullyBooked ? 'fully-booked' : ''}`}
-                        onClick={() => { if (avail && !cd.otherMonth) { setSelectedDate(date); setSelectedSlot(null) } }}
-                        title={isFullyBooked ? 'Sin horarios disponibles' : undefined}>
-                        {cd.day}
-                      </div>
-                    )
-                  })}
+                  )}
+                  <MonthCalendar
+                    size="lg"
+                    month={calMonth}
+                    onMonthChange={setCalMonth}
+                    loading={loadingMonth}
+                    canNext={isDayInWindow(calMonth.getFullYear(), calMonth.getMonth() + 1, 1)}
+                    dayState={(date) => {
+                      const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+                      if (!isDateAvailable(config, date)) return 'off'
+                      if (!isDayInWindow(date.getFullYear(), date.getMonth(), date.getDate())) return 'off'
+                      if (fullyBookedDates.has(dateKey)) return 'full'
+                      return 'open'
+                    }}
+                    isActive={(date) => !!selectedDate && isSameDay(date, selectedDate)}
+                    onPick={(date) => { setSelectedDate(date); setSelectedSlot(null) }}
+                  />
                 </div>
 
                 {selectedDate && (() => {
@@ -774,47 +758,30 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                             <div key={i} className="skeleton h-[46px] w-full rounded-[14px]" style={{ animationDelay: `${i * 50}ms` }} />
                           ))}
                         </div>
-                      ) : slots.length === 0 ? (
-                        <div className="text-center py-8 text-sm animate-fade-in" style={{ color: 'var(--text-tertiary)' }}>No hay horarios disponibles este día</div>
                       ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 max-h-[240px] sm:max-h-[280px] overflow-y-auto slots-scroll pr-1 stagger-children">
-                          {slots.map((slot, i) => {
-                            const busy = isSlotBusy(busySlots, selectedDate, slot, selectedType.duration, hostTz)
-                            const isSel = selectedSlot?.label === slot.label
-                            if (busy) return null
-                            // The slot is anchored in HOST tz (config.timezone). Render the
-                            // label in guest tz when they differ.
-                            const slotInstant = wallTimeInTzToDate(
-                              selectedDate.getFullYear(),
-                              selectedDate.getMonth() + 1,
-                              selectedDate.getDate(),
-                              slot.hour, slot.minute, hostTz
-                            )
-                            const guestLabel = formatTimeInTz(slotInstant, guestTz)
-                            return (
-                              <button key={i}
-                                className={`slot-btn ${isSel ? 'selected' : ''}`}
-                                onClick={() => { setSelectedSlot(slot); setStep('form') }}
-                                title={tzDiffer ? `${slot.label} hora de Santiago` : undefined}>
-                                {tzDiffer ? (
-                                  <div className="flex flex-col items-center leading-tight">
-                                    <span>{guestLabel}</span>
-                                    <span style={{ fontSize: 10, fontWeight: 500, opacity: 0.65, marginTop: 2 }}>
-                                      {slot.label} CL
-                                    </span>
-                                  </div>
-                                ) : (
-                                  slot.label
-                                )}
-                              </button>
-                            )
-                          })}
-                          {slots.every((slot) => isSlotBusy(busySlots, selectedDate, slot, selectedType.duration, hostTz)) && (
-                            <div className="col-span-2 sm:col-span-3 text-center py-8 text-sm animate-fade-in" style={{ color: 'var(--text-tertiary)' }}>
-                              No hay horarios disponibles este día
-                            </div>
-                          )}
-                        </div>
+                        <SlotGrid
+                          columns={3}
+                          slots={slots
+                            .filter((slot) => !isSlotBusy(busySlots, selectedDate, slot, selectedType.duration, hostTz))
+                            .map((slot) => {
+                              // El horario se ancla en la TZ del host; se muestra en la del invitado si difiere.
+                              const slotInstant = wallTimeInTzToDate(
+                                selectedDate.getFullYear(), selectedDate.getMonth() + 1, selectedDate.getDate(),
+                                slot.hour, slot.minute, hostTz,
+                              )
+                              return {
+                                key: slot.label,
+                                label: tzDiffer ? formatTimeInTz(slotInstant, guestTz) : slot.label,
+                                sublabel: tzDiffer ? `${slot.label} CL` : undefined,
+                                title: tzDiffer ? `${slot.label} hora de Santiago` : undefined,
+                                state: selectedSlot?.label === slot.label ? 'selected' : 'free',
+                              }
+                            })}
+                          onToggle={(key) => {
+                            const slot = slots.find((s) => s.label === key)
+                            if (slot) { setSelectedSlot(slot); setStep('form') }
+                          }}
+                        />
                       )}
                     </div>
                   )
@@ -952,7 +919,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                 )}
 
                 {error && (
-                  <div className="text-sm font-medium px-4 py-3 rounded-[12px] mb-4 animate-scale-in" style={{ background: '#FFF5F5', color: '#C25050', border: '1px solid #E8B4B4' }}>
+                  <div className="text-sm font-medium px-4 py-3 rounded-[12px] mb-4 animate-scale-in" style={{ background: 'var(--error-light)', color: 'var(--error)', border: '1px solid var(--error-border)' }}>
                     {error}
                   </div>
                 )}
