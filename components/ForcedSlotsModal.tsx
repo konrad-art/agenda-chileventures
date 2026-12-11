@@ -14,7 +14,7 @@ import { wallTimeInTzToDate, formatTimeInTz, HOST_TZ_FALLBACK } from '@/lib/time
 import { supabase, adminAvailabilityHeaders } from '@/lib/supabase'
 import { buildProposalEmail, copyProposalToClipboard } from '@/lib/proposalEmail'
 import { forcedTimeGrid, slotConflicts, buildWhatsappText, BusyBlock } from '@/lib/forcedSlots'
-import { chipLabel, selectionHint, createLabel, dayTitle, monthBackLabel } from '@/lib/calendarUi'
+import { chipLabel, selectionHint, createLabel, dayTitle, monthBackLabel, findOpenDay } from '@/lib/calendarUi'
 import ModalShell from './ui/ModalShell'
 import MonthCalendar from './ui/MonthCalendar'
 import SlotGrid, { type SlotItem } from './ui/SlotGrid'
@@ -261,10 +261,22 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
     }
   }) : []
 
+  const isOpenDay = (d: Date) => d >= today
+  const prevDay = selectedDate ? findOpenDay(selectedDate, -1, isOpenDay) : null
+  const nextDay = selectedDate ? findOpenDay(selectedDate, 1, isOpenDay) : null
+  function goToDay(d: Date) {
+    setSelectedDate(d)
+    if (d.getMonth() !== calMonth.getMonth() || d.getFullYear() !== calMonth.getFullYear()) {
+      setCalMonth(new Date(d.getFullYear(), d.getMonth(), 1))
+    }
+  }
+
   const footer = !result ? (
     <>
       <button onClick={onClose} className="ui-btn-ghost">Cancelar</button>
-      {hint && <span className="ui-hint" role="status">{hint}</span>}
+      <span className="ui-hint" role="status" aria-live="polite" data-error={error ? '' : undefined}>
+        {error ?? hint ?? ''}
+      </span>
       <button onClick={handleSubmit} disabled={submitting} className="ui-cta">
         {submitting ? 'Creando…' : createLabel(selectedSlots.length)}
       </button>
@@ -290,6 +302,7 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
             max={MAX_SLOTS}
             onRemove={(iso) => { setSelectedSlots((prev) => prev.filter((x) => x.iso !== iso)); setError(null) }}
             emptyText={`Elige de 1 a ${MAX_SLOTS} horarios`}
+            onClear={() => { setSelectedSlots([]); setError(null) }}
           />
 
           {!selectedDate ? (
@@ -306,6 +319,8 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
               title={dayTitle(selectedDate)}
               backLabel={monthBackLabel(calMonth)}
               onBack={() => setSelectedDate(null)}
+              onPrevDay={prevDay ? () => goToDay(prevDay) : null}
+              onNextDay={nextDay ? () => goToDay(nextDay) : null}
               legend="■ Ámbar = choca con algo (igual se puede elegir)"
               slots={gridSlots}
               onToggle={(key) => {
@@ -378,11 +393,6 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
             </div>
           </details>
 
-          {error && (
-            <div className="text-xs px-3 py-2 rounded-[8px] mt-3" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
-              {error}
-            </div>
-          )}
         </>
       ) : (
         <>

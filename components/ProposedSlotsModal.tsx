@@ -11,9 +11,9 @@ import { generateTimeSlots, isDateAvailable, isSameDay } from '@/lib/helpers'
 import { wallTimeInTzToDate, HOST_TZ_FALLBACK } from '@/lib/timezone'
 import { supabase, adminAvailabilityHeaders } from '@/lib/supabase'
 import { buildProposalEmail, copyProposalToClipboard } from '@/lib/proposalEmail'
-import { chipLabel, selectionHint, createLabel, dayTitle, monthBackLabel } from '@/lib/calendarUi'
+import { chipLabel, selectionHint, createLabel, dayTitle, monthBackLabel, findOpenDay } from '@/lib/calendarUi'
 import ModalShell from './ui/ModalShell'
-import MonthCalendar from './ui/MonthCalendar'
+import MonthCalendar, { type DayState } from './ui/MonthCalendar'
 import SlotGrid from './ui/SlotGrid'
 import SelectedChips from './ui/SelectedChips'
 
@@ -299,10 +299,28 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
   const dayBusy = selectedDate ? monthBusyMap[dayKey(selectedDate)] : undefined
   const dayLoading = !!selectedDate && loadingDay && !dayBusy
 
+  const todayStart = new Date(new Date().setHours(0, 0, 0, 0))
+  const dayState = (d: Date): DayState => {
+    if (!isDateAvailable(config, d, { unlimited: true })) return 'off'
+    if (fullyBusyDates.has(dayKey(d))) return 'full'
+    return 'open'
+  }
+  const isOpenDay = (d: Date) => d >= todayStart && dayState(d) === 'open'
+  const prevDay = selectedDate ? findOpenDay(selectedDate, -1, isOpenDay) : null
+  const nextDay = selectedDate ? findOpenDay(selectedDate, 1, isOpenDay) : null
+  function goToDay(d: Date) {
+    setSelectedDate(d)
+    if (d.getMonth() !== calMonth.getMonth() || d.getFullYear() !== calMonth.getFullYear()) {
+      setCalMonth(new Date(d.getFullYear(), d.getMonth(), 1))
+    }
+  }
+
   const footer = !result ? (
     <>
       <button onClick={onClose} className="ui-btn-ghost">Cancelar</button>
-      {hint && <span className="ui-hint" role="status">{hint}</span>}
+      <span className="ui-hint" role="status" aria-live="polite" data-error={error ? '' : undefined}>
+        {error ?? hint ?? ''}
+      </span>
       <button onClick={handleSubmit} disabled={submitting} className="ui-cta">
         {submitting ? 'Creando…' : createLabel(selectedSlots.length)}
       </button>
@@ -324,6 +342,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
             max={MAX_SLOTS}
             onRemove={removeSlot}
             emptyText={`Elige entre ${MIN_SLOTS} y ${MAX_SLOTS} horarios`}
+            onClear={() => { setSelectedSlots([]); setError(null) }}
           />
 
           {!selectedDate ? (
@@ -331,11 +350,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
               month={calMonth}
               onMonthChange={setCalMonth}
               showTodayButton
-              dayState={(d) => {
-                if (!isDateAvailable(config, d, { unlimited: true })) return 'off'
-                if (fullyBusyDates.has(dayKey(d))) return 'full'
-                return 'open'
-              }}
+              dayState={dayState}
               hasPick={(d) => selectedSlots.some((s) => isSameDay(s.date, d))}
               onPick={(d) => setSelectedDate(d)}
             />
@@ -344,6 +359,8 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
               title={dayTitle(selectedDate)}
               backLabel={monthBackLabel(calMonth)}
               onBack={() => setSelectedDate(null)}
+              onPrevDay={prevDay ? () => goToDay(prevDay) : null}
+              onNextDay={nextDay ? () => goToDay(nextDay) : null}
               emptyText={dayLoading ? 'Cargando…' : undefined}
               slots={dayLoading ? [] : daySlots.map((slot) => {
                 const iso = slotIso(selectedDate, slot)
@@ -423,11 +440,6 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
             </div>
           </details>
 
-          {error && (
-            <div className="text-xs px-3 py-2 rounded-[8px] mt-3" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
-              {error}
-            </div>
-          )}
         </>
       ) : (
         <>

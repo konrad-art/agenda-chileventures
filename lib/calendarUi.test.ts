@@ -2,7 +2,7 @@
 // Run: npx tsx lib/calendarUi.test.ts
 
 import {
-  chipLabel, selectionHint, createLabel, counterLabel, dayTitle, monthBackLabel, groupSlotsByDay,
+  chipLabel, selectionHint, createLabel, counterLabel, dayTitle, monthBackLabel, groupSlotsByDay, findOpenDay,
 } from './calendarUi'
 
 let passed = 0
@@ -44,6 +44,15 @@ const madrid = groupSlotsByDay(['2026-12-15T13:30:00Z', '2026-12-15T23:30:00Z'],
 assert('Madrid: 23:30Z cae en otro día', madrid.length, 2)
 assert('Madrid: segundo grupo es el 16', madrid[1].dayLabel.includes('16 de diciembre'), true)
 assert('Madrid: conserva idx', madrid[1].items[0].idx, 1)
+
+console.log('findOpenDay')
+const weekday = (d: Date) => d.getDay() !== 0 && d.getDay() !== 6
+assert('viernes 18 → siguiente es lunes 21', findOpenDay(new Date(2026, 11, 18), 1, weekday)?.getDate(), 21)
+assert('lunes 21 → anterior es viernes 18', findOpenDay(new Date(2026, 11, 21), -1, weekday)?.getDate(), 18)
+assert('cruza de mes', findOpenDay(new Date(2026, 11, 31), 1, weekday)?.getMonth(), 0)
+assert('sin días abiertos → null', findOpenDay(new Date(2026, 11, 15), 1, () => false), null)
+const prevLimit = new Date(2026, 11, 15)
+assert('respeta límite (no antes de hoy)', findOpenDay(new Date(2026, 11, 15), -1, (d) => d >= prevLimit), null)
 
 console.log(`\n${passed} ok, ${failed} fallidos`)
 process.exit(failed ? 1 : 0)

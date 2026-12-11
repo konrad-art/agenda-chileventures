@@ -761,6 +761,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                       ) : (
                         <SlotGrid
                           columns={3}
+                          toggle={false}
                           slots={slots
                             .filter((slot) => !isSlotBusy(busySlots, selectedDate, slot, selectedType.duration, hostTz))
                             .map((slot) => {

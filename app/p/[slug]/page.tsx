@@ -317,7 +317,7 @@ export default function ProposedSlotLandingPage() {
                   <button
                     key={iso}
                     onClick={() => router.push(`/p/${slug}?t=${idx}`)}
-                    className="ui-slot !min-h-[44px] !rounded-[10px] text-[15px]"
+                    className="ui-slot !min-h-[44px] !rounded-[10px] !text-[15px]"
                     data-state="free"
                     title={tzDiffer ? `${formatTimeInTz(iso, hostTz)} hora de Santiago` : undefined}
                   >

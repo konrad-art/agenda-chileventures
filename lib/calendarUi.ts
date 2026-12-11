@@ -55,3 +55,17 @@ export function groupSlotsByDay(
   })
   return groups.map(({ dayLabel, items }) => ({ dayLabel, items }))
 }
+
+/** Próximo (dir=1) o anterior (dir=-1) día que cumple `isOpen`, buscando hasta `maxDays`. */
+export function findOpenDay(
+  from: Date,
+  dir: 1 | -1,
+  isOpen: (d: Date) => boolean,
+  maxDays = 90,
+): Date | null {
+  for (let i = 1; i <= maxDays; i++) {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + dir * i)
+    if (isOpen(d)) return d
+  }
+  return null
+}

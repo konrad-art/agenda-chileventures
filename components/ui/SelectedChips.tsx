@@ -3,12 +3,13 @@
 import { counterLabel } from '@/lib/calendarUi'
 
 export default function SelectedChips({
-  chips, max, onRemove, emptyText,
+  chips, max, onRemove, emptyText, onClear,
 }: {
   chips: { key: string; label: string; warn?: boolean }[]
   max: number
   onRemove(key: string): void
   emptyText: string
+  onClear?(): void
 }) {
   return (
     <div className="ui-chips">
@@ -22,7 +23,12 @@ export default function SelectedChips({
           </span>
         ))
       )}
-      <span className="ui-chips-count">{counterLabel(chips.length, max)}</span>
+      <span className="ui-chips-count">
+        {onClear && chips.length > 1 && (
+          <button className="ui-chips-clear" onClick={onClear}>Limpiar</button>
+        )}
+        {counterLabel(chips.length, max)}
+      </span>
     </div>
   )
 }

@@ -671,11 +671,12 @@ select.form-input {
 /* ─── Movimiento reducido ─── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .confetti-dot { display: none; }
 }
 
 /* ─── UI pieces (components/ui) ─── */
 .ui-modal-overlay {
-  position: fixed; inset: 0; z-index: 50;
+  position: fixed; inset: 0; z-index: 100;
   display: flex; align-items: center; justify-content: center;
   padding: 16px; background: rgba(0, 0, 0, 0.5);
 }
@@ -711,12 +712,17 @@ select.form-input {
 }
 .ui-chip[data-warn] { background: var(--warn-fill); color: var(--warn-text); }
 .ui-chip button {
-  width: 20px; height: 20px; border-radius: 999px; border: 0; background: transparent;
-  color: inherit; font-size: 10px; cursor: pointer;
+  width: 24px; height: 24px; border-radius: 999px; border: 0; background: transparent;
+  color: inherit; font-size: 11px; cursor: pointer;
 }
 .ui-chip button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
 .ui-chips-empty { font-size: 13px; color: var(--text-secondary); }
-.ui-chips-count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ui-chips-clear {
+  border: 0; background: transparent; padding: 4px 6px; margin-right: 6px;
+  color: var(--accent-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.ui-chips-clear:hover { text-decoration: underline; }
+.ui-chips-count { display: inline-flex; align-items: center; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
 .ui-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .ui-cal-title { font-weight: 600; }
@@ -752,11 +758,13 @@ select.form-input {
 .ui-cal[aria-busy] .ui-cal-grid { pointer-events: none; }
 
 .ui-back { border: 0; background: transparent; padding: 4px 0; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
-.ui-slots-title { font-family: var(--font-display, serif); font-size: 22px; margin: 4px 0 10px; }
+.ui-slots-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
+.ui-slots-title { font-family: var(--font-display, serif); font-size: 22px; }
 .ui-slots-legend { font-size: 12px; color: var(--warn-text); margin: -2px 0 10px; }
 .ui-slots-empty { font-size: 14px; color: var(--text-secondary); padding: 16px 0; }
 .ui-slots-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .ui-slots-grid[data-cols='3'] { grid-template-columns: repeat(3, 1fr); }
+.ui-slots-grid[data-cols='3'] .ui-slot { min-height: 44px; border-radius: 10px; }
 @media (max-width: 359px) { .ui-slots-grid { grid-template-columns: repeat(3, 1fr); } }
 .ui-slot {
   min-height: 36px; padding: 4px; border-radius: 9px; border: 1px solid var(--border-strong);
@@ -783,10 +791,11 @@ select.form-input {
 .ui-details[open] > summary::before { transform: rotate(90deg); }
 .ui-btn-ghost { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 600; cursor: pointer; padding: 8px 4px; }
 .ui-btn-ghost:hover { color: var(--text); }
-.ui-hint { font-size: 12px; color: var(--warn-text); margin-left: auto; text-align: right; }
+.ui-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--warn-text); text-align: right; }
+.ui-hint[data-error] { color: var(--error); }
 .ui-cta {
   margin-left: auto; border: 0; border-radius: 10px; padding: 9px 16px;
   background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
-.ui-hint + .ui-cta { margin-left: 0; }
+.ui-modal-foot .ui-cta { margin-left: 0; }
 .ui-cta:disabled { background: var(--surface-alt); color: var(--off); cursor: not-allowed; }
