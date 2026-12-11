@@ -4,11 +4,11 @@
 
 const GRID_START_HOUR = 7
 const GRID_END_HOUR = 22
-const GRID_STEP_MIN = 15
+const GRID_STEP_MIN = 30
 
 export interface BusyBlock { start: string; end: string }
 
-/** 07:00 a 22:00 (inclusive) cada 15 minutos, en hora del host. */
+/** 07:00 a 22:00 (inclusive) cada 30 minutos, en hora del host. */
 export function forcedTimeGrid(): { hour: number; minute: number }[] {
   const out: { hour: number; minute: number }[] = []
   for (let m = GRID_START_HOUR * 60; m <= GRID_END_HOUR * 60; m += GRID_STEP_MIN) {

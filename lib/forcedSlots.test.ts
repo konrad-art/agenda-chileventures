@@ -19,9 +19,9 @@ function assert(name: string, actual: unknown, expected: unknown) {
 
 console.log('forcedTimeGrid')
 const grid = forcedTimeGrid()
-assert('61 entradas (07:00–22:00 cada 15)', grid.length, 61)
+assert('31 entradas (07:00–22:00 cada 30)', grid.length, 31)
 assert('primera 07:00', grid[0], { hour: 7, minute: 0 })
-assert('segunda 07:15', grid[1], { hour: 7, minute: 15 })
+assert('segunda 07:30', grid[1], { hour: 7, minute: 30 })
 assert('última 22:00', grid[grid.length - 1], { hour: 22, minute: 0 })
 
 console.log('slotConflicts')

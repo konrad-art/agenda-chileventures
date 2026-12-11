@@ -3,7 +3,7 @@
 // ForcedSlotsModal
 // Admin-only: crea una "cita forzada" one-time. A diferencia de
 // ProposedSlotsModal, NO respeta disponibilidad: cualquier día futuro y
-// cualquier hora 07:00–22:00 (cada 15 min) se puede elegir. Los horarios que
+// cualquier hora 07:00–22:00 (cada 30 min) se puede elegir. Los horarios que
 // chocan con algo ocupado se marcan en ámbar solo como advertencia.
 // El invitado solo deja su email en /p/{slug}.
 
