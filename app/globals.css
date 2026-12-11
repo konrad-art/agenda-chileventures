@@ -744,7 +744,7 @@ select.form-input {
 .ui-cal-day[data-state='open']:hover { border-color: var(--accent); }
 .ui-cal-day[data-today] { border: 1.5px solid var(--accent); }
 .ui-cal-day[data-pick]::after {
-  content: ''; position: absolute; bottom: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px;
+  content: ''; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px;
   border-radius: 50%; background: var(--accent);
 }
 .ui-cal-day[data-active] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
@@ -778,7 +778,8 @@ select.form-input {
 
 .ui-details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
 .ui-details > summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); list-style: none; }
-.ui-details > summary::before { content: '› '; display: inline-block; transition: transform 0.12s ease-out; }
+.ui-details > summary::-webkit-details-marker { display: none; }
+.ui-details > summary::before { content: '›'; display: inline-block; width: 12px; margin-right: 4px; transition: transform 0.12s ease-out; }
 .ui-details[open] > summary::before { transform: rotate(90deg); }
 .ui-btn-ghost { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 600; cursor: pointer; padding: 8px 4px; }
 .ui-btn-ghost:hover { color: var(--text); }

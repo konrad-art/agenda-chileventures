@@ -5,15 +5,17 @@
 // HTML block + landing URL. Slot wall-times convert to UTC via wallTimeInTzToDate
 // so the proposal is timezone-correct regardless of the host's browser TZ.
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Config, EventType, TimeSlot } from '@/lib/types'
-import {
-  generateTimeSlots, isDateAvailable, getCalendarDays,
-  DAYS_ES, MONTHS_ES, isSameDay,
-} from '@/lib/helpers'
+import { generateTimeSlots, isDateAvailable, isSameDay } from '@/lib/helpers'
 import { wallTimeInTzToDate, HOST_TZ_FALLBACK } from '@/lib/timezone'
 import { supabase, adminAvailabilityHeaders } from '@/lib/supabase'
 import { buildProposalEmail, copyProposalToClipboard } from '@/lib/proposalEmail'
+import { chipLabel, selectionHint, createLabel, dayTitle, monthBackLabel } from '@/lib/calendarUi'
+import ModalShell from './ui/ModalShell'
+import MonthCalendar from './ui/MonthCalendar'
+import SlotGrid from './ui/SlotGrid'
+import SelectedChips from './ui/SelectedChips'
 
 interface BusySlot { start: string; end: string }
 
@@ -53,13 +55,6 @@ function dayKey(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 }
 
-function formatSlotLabel(s: SelectedSlot): string {
-  const day = DAYS_ES[s.date.getDay()].slice(0, 3).toLowerCase()
-  const date = s.date.getDate()
-  const month = MONTHS_ES[s.date.getMonth()].slice(0, 3).toLowerCase()
-  return `${day} ${date} ${month} · ${s.slot.label}`
-}
-
 export default function ProposedSlotsModal({ eventType, config, onClose }: Props) {
   const hostTz = config.timezone || HOST_TZ_FALLBACK
 
@@ -80,7 +75,6 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
   const [expiresDays, setExpiresDays] = useState(DEFAULT_EXPIRES_DAYS)
   const [guestNameHint, setGuestNameHint] = useState('')
   const [guestEmailHint, setGuestEmailHint] = useState('')
-  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -88,20 +82,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
   const [copied, setCopied] = useState(false)
   const [copiedRich, setCopiedRich] = useState(false)
 
-  const modalRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
+  const [triedSubmit, setTriedSubmit] = useState(false)
 
   // Load month availability whenever the visible month changes.
   useEffect(() => {
@@ -188,8 +169,6 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
     return () => { cancelled = true }
   }, [selectedDate, eventType.id, monthBusyMap])
 
-  const calendarDays = useMemo(() => getCalendarDays(calMonth), [calMonth])
-
   const daySlots = useMemo<TimeSlot[]>(() => {
     if (!selectedDate) return []
     return generateTimeSlots(config, selectedDate, eventType.duration)
@@ -226,12 +205,17 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
     return selectedSlots.some((s) => s.iso === iso)
   }
 
+  function slotIso(date: Date, slot: TimeSlot): string {
+    return wallTimeInTzToDate(
+      date.getFullYear(), date.getMonth() + 1, date.getDate(),
+      slot.hour, slot.minute, hostTz,
+    ).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  }
+
   async function handleSubmit() {
     setError(null)
-    if (selectedSlots.length < MIN_SLOTS) {
-      setError(`Elige al menos ${MIN_SLOTS} horarios`)
-      return
-    }
+    setTriedSubmit(true)
+    if (selectedSlots.length < MIN_SLOTS) return
     setSubmitting(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -310,180 +294,76 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
     }
   }
 
+  const city = hostTz.split('/').pop()!.replace(/_/g, ' ')
+  const hint = triedSubmit ? selectionHint(selectedSlots.length, MIN_SLOTS) : null
+  const dayBusy = selectedDate ? monthBusyMap[dayKey(selectedDate)] : undefined
+  const dayLoading = !!selectedDate && loadingDay && !dayBusy
+
+  const footer = !result ? (
+    <>
+      <button onClick={onClose} className="ui-btn-ghost">Cancelar</button>
+      {hint && <span className="ui-hint" role="status">{hint}</span>}
+      <button onClick={handleSubmit} disabled={submitting} className="ui-cta">
+        {submitting ? 'Creando…' : createLabel(selectedSlots.length)}
+      </button>
+    </>
+  ) : undefined
+
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-      style={{ background: 'rgba(15, 24, 38, 0.55)', backdropFilter: 'blur(4px)' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    <ModalShell
+      icon={eventType.emoji}
+      title={`Propuesta · ${eventType.name}`}
+      subtitle={`${eventType.duration} min · ${city}`}
+      onClose={onClose}
+      footer={footer}
     >
-      <div
-        ref={modalRef}
-        className="w-full max-w-[860px] max-h-[92vh] flex flex-col rounded-[20px] overflow-hidden animate-scale-in"
-        style={{ background: 'var(--surface)', boxShadow: 'var(--shadow-xl, 0 24px 60px rgba(15,24,38,0.25))' }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="text-xl">{eventType.emoji}</div>
-            <div className="min-w-0">
-              <div className="font-semibold text-[15px] truncate">Propuesta de horarios · {eventType.name}</div>
-              <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                {eventType.duration} min · {hostTz}
-              </div>
-            </div>
-          </div>
-          <button onClick={onClose} aria-label="Cerrar"
-            className="w-9 h-9 rounded-[10px] cursor-pointer border-none bg-transparent flex items-center justify-center hover:bg-[var(--surface-alt)]">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
+      {!result ? (
+        <>
+          <SelectedChips
+            chips={selectedSlots.map((s) => ({ key: s.iso, label: chipLabel(s.date, s.slot.label) }))}
+            max={MAX_SLOTS}
+            onRemove={removeSlot}
+            emptyText={`Elige entre ${MIN_SLOTS} y ${MAX_SLOTS} horarios`}
+          />
 
-        {/* Body */}
-        {!result ? (
-          <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Calendar + slots */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <button
-                  onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))}
-                  className="w-8 h-8 rounded-[8px] cursor-pointer border-none bg-transparent flex items-center justify-center hover:bg-[var(--surface-alt)]"
-                  aria-label="Mes anterior"
-                >‹</button>
-                <div className="text-sm font-semibold">
-                  {MONTHS_ES[calMonth.getMonth()]} {calMonth.getFullYear()}
-                </div>
-                <button
-                  onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}
-                  className="w-8 h-8 rounded-[8px] cursor-pointer border-none bg-transparent flex items-center justify-center hover:bg-[var(--surface-alt)]"
-                  aria-label="Mes siguiente"
-                >›</button>
-              </div>
+          {!selectedDate ? (
+            <MonthCalendar
+              month={calMonth}
+              onMonthChange={setCalMonth}
+              showTodayButton
+              dayState={(d) => {
+                if (!isDateAvailable(config, d, { unlimited: true })) return 'off'
+                if (fullyBusyDates.has(dayKey(d))) return 'full'
+                return 'open'
+              }}
+              hasPick={(d) => selectedSlots.some((s) => isSameDay(s.date, d))}
+              onPick={(d) => setSelectedDate(d)}
+            />
+          ) : (
+            <SlotGrid
+              title={dayTitle(selectedDate)}
+              backLabel={monthBackLabel(calMonth)}
+              onBack={() => setSelectedDate(null)}
+              emptyText={dayLoading ? 'Cargando…' : undefined}
+              slots={dayLoading ? [] : daySlots.map((slot) => {
+                const iso = slotIso(selectedDate, slot)
+                const busy = isSlotBusy(dayBusy || [], selectedDate, slot, eventType.duration, hostTz)
+                return {
+                  key: slot.label,
+                  label: slot.label,
+                  state: isPickedIso(iso) ? 'selected' : busy ? 'busy' : 'free',
+                }
+              })}
+              onToggle={(key) => {
+                const slot = daySlots.find((s) => s.label === key)
+                if (slot) toggleSlot(slot)
+              }}
+            />
+          )}
 
-              {/* Day header */}
-              <div className="grid grid-cols-7 gap-1 mb-1">
-                {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
-                  <div key={i} className="text-center text-[10px] font-semibold py-1" style={{ color: 'var(--text-tertiary)' }}>{d}</div>
-                ))}
-              </div>
-
-              {/* Days */}
-              <div className="grid grid-cols-7 gap-1">
-                {calendarDays.map((cd, i) => {
-                  const date = new Date(calMonth.getFullYear(), cd.month, cd.day)
-                  const dateInRange = !cd.otherMonth && isDateAvailable(config, date, { unlimited: true })
-                  const key = dayKey(date)
-                  const isFullyBusy = fullyBusyDates.has(key)
-                  const available = dateInRange && !isFullyBusy
-                  const isSelected = selectedDate ? isSameDay(date, selectedDate) : false
-                  const hasPick = selectedSlots.some((s) => isSameDay(s.date, date))
-                  return (
-                    <button
-                      key={i}
-                      disabled={!available}
-                      onClick={() => setSelectedDate(date)}
-                      title={isFullyBusy ? 'Sin horarios disponibles' : undefined}
-                      className={`aspect-square text-xs rounded-[8px] cursor-pointer border ${available ? 'hover:bg-[var(--surface-alt)]' : 'cursor-not-allowed opacity-30'} ${isSelected ? 'border-[var(--accent)]' : 'border-transparent'}`}
-                      style={{
-                        color: cd.otherMonth ? 'var(--text-tertiary)' : 'var(--text)',
-                        background: isSelected ? 'var(--accent-light)' : hasPick ? 'rgba(45,140,194,0.06)' : 'transparent',
-                        fontWeight: hasPick || isSelected ? 600 : 400,
-                        textDecoration: isFullyBusy && dateInRange ? 'line-through' : undefined,
-                      }}
-                    >
-                      {cd.day}
-                      {hasPick && <div className="w-1 h-1 rounded-full mx-auto mt-[-2px]" style={{ background: 'var(--accent)' }} />}
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Day slots */}
-              <div className="mt-4">
-                {selectedDate ? (
-                  <>
-                    <div className="text-xs font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-                      Horarios {DAYS_ES[selectedDate.getDay()].toLowerCase()} {selectedDate.getDate()} {MONTHS_ES[selectedDate.getMonth()].toLowerCase()}
-                    </div>
-                    {loadingDay && !monthBusyMap[dayKey(selectedDate)] ? (
-                      <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Cargando…</div>
-                    ) : daySlots.length === 0 ? (
-                      <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>No hay horarios este día</div>
-                    ) : (
-                      <div className="flex flex-wrap gap-1.5">
-                        {daySlots.map((slot) => {
-                          const iso = wallTimeInTzToDate(
-                            selectedDate.getFullYear(), selectedDate.getMonth() + 1, selectedDate.getDate(),
-                            slot.hour, slot.minute, hostTz,
-                          ).toISOString().replace(/\.\d{3}Z$/, 'Z')
-                          const busy = isSlotBusy(monthBusyMap[dayKey(selectedDate)] || [], selectedDate, slot, eventType.duration, hostTz)
-                          const picked = isPickedIso(iso)
-                          return (
-                            <button
-                              key={slot.label}
-                              disabled={busy}
-                              onClick={() => toggleSlot(slot)}
-                              className={`text-xs px-2.5 py-1.5 rounded-[8px] border cursor-pointer transition-all ${busy ? 'cursor-not-allowed' : ''}`}
-                              style={{
-                                background: picked ? 'var(--accent)' : busy ? 'var(--surface-alt)' : 'var(--surface)',
-                                color: picked ? '#fff' : busy ? 'var(--text-tertiary)' : 'var(--text)',
-                                borderColor: picked ? 'var(--accent)' : 'var(--border)',
-                                textDecoration: busy ? 'line-through' : 'none',
-                                opacity: busy ? 0.5 : 1,
-                              }}
-                              title={busy ? 'No disponible' : picked ? 'Quitar' : 'Agregar'}
-                            >
-                              {slot.label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                    Selecciona un día en el calendario
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right column: selected + form */}
-            <div className="flex flex-col gap-4">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                    Seleccionados ({selectedSlots.length} / {MAX_SLOTS})
-                  </div>
-                  {selectedSlots.length > 0 && (
-                    <button
-                      onClick={() => setSelectedSlots([])}
-                      className="text-xs cursor-pointer border-none bg-transparent hover:underline"
-                      style={{ color: 'var(--text-tertiary)' }}
-                    >
-                      Limpiar
-                    </button>
-                  )}
-                </div>
-                {selectedSlots.length === 0 ? (
-                  <div className="text-xs px-3 py-3 rounded-[10px] text-center" style={{ background: 'var(--surface-alt)', color: 'var(--text-tertiary)' }}>
-                    Elige entre {MIN_SLOTS} y {MAX_SLOTS} horarios del calendario
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    {selectedSlots.map((s) => (
-                      <div key={s.iso} className="flex items-center justify-between px-3 py-2 rounded-[10px]"
-                        style={{ background: 'var(--surface-alt)' }}>
-                        <span className="text-xs font-medium">{formatSlotLabel(s)}</span>
-                        <button onClick={() => removeSlot(s.iso)} aria-label="Quitar"
-                          className="w-5 h-5 rounded-full cursor-pointer border-none flex items-center justify-center hover:bg-[var(--border)]"
-                          style={{ background: 'transparent', color: 'var(--text-tertiary)' }}
-                        >×</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
+          <details className="ui-details">
+            <summary>Detalles</summary>
+            <div className="flex flex-col gap-3 mt-3">
               <div>
                 <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                   Nota (opcional)
@@ -495,173 +375,127 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
                   placeholder="Te dejo unas opciones, dime si alguna te acomoda…"
                   className="form-input w-full text-sm resize-none"
                 />
-                <div className="text-[10px] mt-1 text-right" style={{ color: 'var(--text-tertiary)' }}>
+                <div className="text-[11px] mt-1 text-right" style={{ color: 'var(--text-tertiary)' }}>
                   {note.length}/500
                 </div>
               </div>
-
-              <button
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="text-xs cursor-pointer border-none bg-transparent text-left flex items-center gap-1"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <span style={{ display: 'inline-block', transform: showAdvanced ? 'rotate(90deg)' : 'rotate(0)' }}>▸</span>
-                Más opciones
-              </button>
-
-              {showAdvanced && (
-                <div className="flex flex-col gap-3 px-3 py-3 rounded-[10px]" style={{ background: 'var(--surface-alt)' }}>
-                  <div>
-                    <label className="text-xs font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                      Expira en
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number" min={1} max={MAX_EXPIRES_DAYS}
-                        value={expiresDays}
-                        onChange={(e) => {
-                          const n = parseInt(e.target.value)
-                          if (Number.isFinite(n)) setExpiresDays(Math.max(1, Math.min(MAX_EXPIRES_DAYS, n)))
-                        }}
-                        className="form-input !w-[80px] text-sm"
-                      />
-                      <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                        días (máx {MAX_EXPIRES_DAYS})
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                      Nombre del invitado (opcional)
-                    </label>
-                    <input
-                      type="text" value={guestNameHint}
-                      onChange={(e) => setGuestNameHint(e.target.value.slice(0, 100))}
-                      placeholder="Para prellenar el form"
-                      className="form-input w-full text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                      Email del invitado (opcional)
-                    </label>
-                    <input
-                      type="email" value={guestEmailHint}
-                      onChange={(e) => setGuestEmailHint(e.target.value.slice(0, 254))}
-                      placeholder="Para prellenar el form"
-                      className="form-input w-full text-sm"
-                    />
-                  </div>
+              <div>
+                <label className="text-xs font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Expira en
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number" min={1} max={MAX_EXPIRES_DAYS}
+                    value={expiresDays}
+                    onChange={(e) => {
+                      const n = parseInt(e.target.value)
+                      if (Number.isFinite(n)) setExpiresDays(Math.max(1, Math.min(MAX_EXPIRES_DAYS, n)))
+                    }}
+                    className="form-input !w-[80px] text-sm"
+                  />
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    días (máx {MAX_EXPIRES_DAYS})
+                  </span>
                 </div>
-              )}
-
-              {error && (
-                <div className="text-xs px-3 py-2 rounded-[8px]" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
-                  {error}
-                </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          /* Success view: preview + clipboard write (HTML + text) */
-          <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-                style={{ background: 'var(--accent-light)' }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
               <div>
-                <div className="text-base font-semibold">Propuesta lista</div>
-                <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                  Expira el {new Date(result.expires_at).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}
-                  &nbsp;·&nbsp;{selectedSlots.length} horarios
-                </div>
+                <label className="text-xs font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Nombre del invitado (opcional)
+                </label>
+                <input
+                  type="text" value={guestNameHint}
+                  onChange={(e) => setGuestNameHint(e.target.value.slice(0, 100))}
+                  placeholder="Para prellenar el formulario"
+                  className="form-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Email del invitado (opcional)
+                </label>
+                <input
+                  type="email" value={guestEmailHint}
+                  onChange={(e) => setGuestEmailHint(e.target.value.slice(0, 254))}
+                  placeholder="Para prellenar el formulario"
+                  className="form-input w-full text-sm"
+                />
               </div>
             </div>
+          </details>
 
-            {/* Email preview — uses srcDoc on an iframe so the inline styles
-                render in isolation from the app's CSS. Approximates how Gmail
-                will show it. */}
-            {emailBlock && (
-              <div className="mb-4">
-                <div className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Vista previa
-                </div>
-                <iframe
-                  title="Vista previa del email"
-                  srcDoc={`<!doctype html><html><body style="margin:0;padding:16px;background:#fff;">${emailBlock.html}</body></html>`}
-                  sandbox=""
-                  className="w-full rounded-[12px] border"
-                  style={{ borderColor: 'var(--border)', background: '#fff', height: 280 }}
-                />
+          {error && (
+            <div className="text-xs px-3 py-2 rounded-[8px] mt-3" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
+              {error}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+              style={{ background: 'var(--accent-light)' }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div>
+              <div className="text-base font-semibold">Propuesta lista</div>
+              <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                Expira el {new Date(result.expires_at).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}
+                &nbsp;·&nbsp;{selectedSlots.length} horarios
+              </div>
+            </div>
+          </div>
+
+          {/* Vista previa del email: iframe aislado, fondo blanco a propósito (así lo verá Gmail). */}
+          {emailBlock && (
+            <div className="mb-4">
+              <div className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                Vista previa
+              </div>
+              <iframe
+                title="Vista previa del email"
+                srcDoc={`<!doctype html><html><body style="margin:0;padding:16px;background:#fff;">${emailBlock.html}</body></html>`}
+                sandbox=""
+                className="w-full rounded-[12px] border"
+                style={{ borderColor: 'var(--border)', background: '#fff', height: 280 }}
+              />
+            </div>
+          )}
+
+          <button
+            onClick={handleCopyEmail}
+            className="w-full ui-cta !py-3 mb-2 inline-flex items-center justify-center gap-2"
+          >
+            {copiedRich ? '¡Copiado! Ahora pega en Gmail (Cmd+V)' : 'Copiar para Gmail'}
+          </button>
+
+          <details className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <summary className="cursor-pointer select-none py-1">Solo necesito el link</summary>
+            <div className="flex items-stretch gap-2 mt-2">
+              <input
+                readOnly value={result.url}
+                onFocus={(e) => e.currentTarget.select()}
+                className="form-input flex-1 text-xs font-mono"
+                style={{ background: 'var(--surface-alt)' }}
+              />
+              <button onClick={handleCopyUrl} className="btn-sm">
+                {copied ? '¡Copiado!' : 'Copiar'}
+              </button>
+            </div>
+            {typeof window !== 'undefined' && window.location.hostname === 'localhost' && (
+              <div className="mt-2 text-[11px] px-2 py-1.5 rounded-[6px]" style={{ background: 'var(--surface-alt)', color: 'var(--text-secondary)' }}>
+                En local: el link apunta a producción (para que los destinatarios puedan abrirlo).
+                Para probar en este navegador, cambia el dominio a <code>localhost:3000</code>.
               </div>
             )}
+          </details>
 
-            {/* Primary action: paste-into-Gmail (HTML + text) */}
-            <button
-              onClick={handleCopyEmail}
-              className="w-full btn-primary text-sm !py-3 mb-2 inline-flex items-center justify-center gap-2"
-            >
-              {copiedRich ? (
-                <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  ¡Copiado! Ahora pega en Gmail (Cmd+V)
-                </>
-              ) : (
-                <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                  Copiar para Gmail
-                </>
-              )}
-            </button>
-
-            {/* Secondary: just the URL */}
-            <details className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-              <summary className="cursor-pointer select-none py-1">Solo necesito el link</summary>
-              <div className="flex items-stretch gap-2 mt-2">
-                <input
-                  readOnly value={result.url}
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="form-input flex-1 text-xs font-mono"
-                  style={{ background: 'var(--surface-alt)' }}
-                />
-                <button onClick={handleCopyUrl} className="btn-sm">
-                  {copied ? '¡Copiado!' : 'Copiar'}
-                </button>
-              </div>
-              {/* Dev-only hint: the email URL always points to prod (agenda.chileventures.vc)
-                  so external recipients can open it. To test locally, replace the domain. */}
-              {typeof window !== 'undefined' && window.location.hostname === 'localhost' && (
-                <div className="mt-2 text-[11px] px-2 py-1.5 rounded-[6px]" style={{ background: 'var(--surface-alt)', color: 'var(--text-tertiary)' }}>
-                  💡 En local: el link apunta a producción (para que los destinatarios puedan abrirlo).
-                  Para probar en este browser, cambia el dominio a <code>localhost:3000</code>.
-                </div>
-              )}
-            </details>
-
-            {error && (
-              <div className="text-xs px-3 py-2 rounded-[8px] mt-3" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
-                {error}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Footer */}
-        {!result && (
-          <div className="px-5 sm:px-7 py-4 border-t flex items-center justify-between gap-3" style={{ borderColor: 'var(--border)' }}>
-            <button onClick={onClose} className="btn-sm">Cancelar</button>
-            <button
-              onClick={handleSubmit}
-              disabled={submitting || selectedSlots.length < MIN_SLOTS}
-              className="btn-primary text-sm !py-2.5 !px-5"
-              style={{ opacity: submitting || selectedSlots.length < MIN_SLOTS ? 0.6 : 1 }}
-            >
-              {submitting ? 'Creando…' : 'Generar link'}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+          {error && (
+            <div className="text-xs px-3 py-2 rounded-[8px] mt-3" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
+              {error}
+            </div>
+          )}
+        </>
+      )}
+    </ModalShell>
   )
 }
