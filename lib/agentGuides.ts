@@ -26,3 +26,22 @@ export function diffGuides(
   }
   return changes
 }
+
+/**
+ * Tras recargar desde el servidor: conserva los borradores sucios (distintos de lo
+ * guardado antes) de los tipos que siguen presentes; el resto toma el valor del servidor.
+ * Tipos que ya no vienen del servidor desaparecen; tipos nuevos entran con su guía.
+ */
+export function mergeGuideDrafts(
+  prevOriginal: Record<string, string | null | undefined>,
+  prevDrafts: Record<string, string>,
+  nextOriginal: Record<string, string | null | undefined>,
+): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const id of Object.keys(nextOriginal)) {
+    const draft = prevDrafts[id]
+    const dirty = draft !== undefined && draft.trim() !== (prevOriginal[id] ?? '').trim()
+    out[id] = dirty ? draft : (nextOriginal[id] ?? '')
+  }
+  return out
+}

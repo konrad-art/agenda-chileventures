@@ -7,7 +7,7 @@ import { renderTemplate, validateTemplate, TemplateContext } from '@/lib/calenda
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
 import ForcedSlotsModal from '@/components/ForcedSlotsModal'
 import { isReservedTypeId } from '@/lib/location'
-import { diffGuides, AGENT_GUIDE_MAX, OFFICE_ADDRESS_MAX } from '@/lib/agentGuides'
+import { diffGuides, mergeGuideDrafts, AGENT_GUIDE_MAX, OFFICE_ADDRESS_MAX } from '@/lib/agentGuides'
 
 const RESERVED_ID_MSG = 'Ese ID está reservado (no puede terminar en -p ni ser una ruta del sistema)'
 
@@ -308,6 +308,7 @@ export default function SettingsPage() {
   const [agentCtxError, setAgentCtxError] = useState<string | null>(null)
   const [addressDraft, setAddressDraft] = useState('')
   const [guideDrafts, setGuideDrafts] = useState<Record<string, string>>({})
+  const agentCtxRef = useRef<AgentContext | null>(null)
   const [agentSaving, setAgentSaving] = useState(false)
   const [agentSaveMsg, setAgentSaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -353,16 +354,29 @@ export default function SettingsPage() {
     setLoading(false)
   }
 
-  async function loadAgentContext() {
+  // preserve=true: conserva borradores sin guardar (recargas por guardar/activar/borrar tipos).
+  // Devuelve false si falla; si ya había datos cargados, se conservan.
+  async function loadAgentContext(preserve = true): Promise<boolean> {
     try {
       const data = (await agentContextRequest('GET')) as unknown as AgentContext
+      const prev = agentCtxRef.current
+      agentCtxRef.current = data
       setAgentCtx(data)
       setAgentCtxError(null)
-      setAddressDraft(data.office_address ?? '')
-      setGuideDrafts(Object.fromEntries(data.types.map(t => [t.id, t.agent_guide ?? ''])))
+      const nextGuides = Object.fromEntries(data.types.map(t => [t.id, t.agent_guide]))
+      if (preserve && prev) {
+        const prevGuides = Object.fromEntries(prev.types.map(t => [t.id, t.agent_guide]))
+        const prevAddress = (prev.office_address ?? '').trim()
+        setAddressDraft(d => (d.trim() !== prevAddress ? d : data.office_address ?? ''))
+        setGuideDrafts(d => mergeGuideDrafts(prevGuides, d, nextGuides))
+      } else {
+        setAddressDraft(data.office_address ?? '')
+        setGuideDrafts(mergeGuideDrafts({}, {}, nextGuides))
+      }
+      return true
     } catch (e) {
-      setAgentCtx(null)
-      setAgentCtxError(e instanceof Error ? e.message : 'No se pudo cargar')
+      if (!agentCtxRef.current) setAgentCtxError(e instanceof Error ? e.message : 'No se pudo cargar')
+      return false
     }
   }
 
@@ -381,8 +395,18 @@ export default function SettingsPage() {
     setAgentSaveMsg(null)
     try {
       await agentContextRequest('PUT', body)
-      await loadAgentContext()
+      // Reflejar lo guardado localmente; si la recarga falla, el formulario sigue intacto.
+      const saved: AgentContext = {
+        office_address: addressChanged ? addressDraft.trim() : agentCtx.office_address,
+        types: agentCtx.types.map(t => {
+          const c = guideChanges.find(g => g.event_type_id === t.id)
+          return c ? { ...t, agent_guide: c.agent_guide || null } : t
+        }),
+      }
+      agentCtxRef.current = saved
+      setAgentCtx(saved)
       setAgentSaveMsg({ ok: true, text: 'Guardado' })
+      await loadAgentContext(false)
     } catch (e) {
       setAgentSaveMsg({ ok: false, text: e instanceof Error ? e.message : 'No se pudo guardar' })
     }
@@ -958,7 +982,7 @@ export default function SettingsPage() {
         {agentCtxError && (
           <div className="text-sm mb-3 px-3 py-2 rounded-[8px]" style={{ background: 'var(--warn-fill)', color: 'var(--warn-text)' }}>
             No se pudo cargar la dirección y las guías ({agentCtxError}).{' '}
-            <button onClick={loadAgentContext} className="underline cursor-pointer bg-transparent border-none" style={{ color: 'inherit', fontFamily: 'inherit' }}>Reintentar</button>
+            <button onClick={() => loadAgentContext()} className="underline cursor-pointer bg-transparent border-none" style={{ color: 'inherit', fontFamily: 'inherit' }}>Reintentar</button>
           </div>
         )}
         {agentCtx && (
