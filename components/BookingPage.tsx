@@ -12,7 +12,7 @@ import { detectTimezone, wallTimeInTzToDate, formatTimeInTz, sameTz, HOST_TZ_FAL
 import { useIsAdmin } from '@/lib/useIsAdmin'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
 import { isDayBeforeWindowEnd } from '@/lib/windowLink'
-import { resolveTypeParam } from '@/lib/location'
+import { resolveTypeParam, locationLabel, mapsUrl, LocationType } from '@/lib/location'
 
 const TZ_STORAGE_KEY = 'agenda_guest_tz_v1'
 
@@ -111,9 +111,13 @@ interface Props {
   rescheduleToken?: string
   preselectedSlot?: PreselectedSlot
   proposedWindow?: ProposedWindow
+  // Lugar definido por el link propuesto (/p/[slug]); null/ausente = Meet.
+  proposedLocation?: { type: LocationType; address: string | null } | null
 }
 
-export default function BookingPage({ filterType, rescheduleToken, preselectedSlot, proposedWindow }: Props) {
+const DEFAULT_OFFICE_ADDRESS = 'Los Militares 4611, piso 17, Las Condes'
+
+export default function BookingPage({ filterType, rescheduleToken, preselectedSlot, proposedWindow, proposedLocation }: Props) {
   const { isAdmin } = useIsAdmin()
   // Which event type is currently the target of the admin-only "Link Email" modal.
   const [linkEmailFor, setLinkEmailFor] = useState<EventType | null>(null)
@@ -124,7 +128,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
   const [loadTimeout, setLoadTimeout] = useState(false)
   // filterType llega crudo de la URL (puede ser `{tipo}-p`); se resuelve al cargar los tipos.
   const [resolvedTypeId, setResolvedTypeId] = useState<string | undefined>(filterType)
-  const [inPerson, setInPerson] = useState(false) // usado por la UI presencial (Task 7)
+  const [inPerson, setInPerson] = useState(false)
 
   const [selectedType, setSelectedType] = useState<EventType | null>(null)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
@@ -137,6 +141,20 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [meetLink, setMeetLink] = useState<string | null>(null)
+  // Lugar confirmado por el backend (presencial => sin Meet).
+  const [bookedLocation, setBookedLocation] = useState<{ type: LocationType; address: string | null } | null>(null)
+
+  // Lugar mostrado antes de agendar: el del link propuesto, o la oficina si la URL es /{tipo}-p.
+  const officeAddress = config?.office_address || DEFAULT_OFFICE_ADDRESS
+  const previewLocation: { type: LocationType; address: string | null } | null =
+    proposedLocation?.type === 'in_person'
+      ? { type: 'in_person', address: proposedLocation.address || officeAddress }
+      : inPerson && !preselectedSlot && !proposedWindow
+        ? { type: 'in_person', address: officeAddress }
+        : null
+  const locationAddress = previewLocation?.address ?? null
+  // Solo link tipo ventana: el backend aplica margen de 30 min si el lugar es presencial.
+  const availabilitySlug = proposedWindow?.slug
 
   const [busySlots, setBusySlots] = useState<BusySlot[]>([])
   const [loadingSlots, setLoadingSlots] = useState(false)
@@ -181,7 +199,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
     async function load() {
       try {
         const [configRes, typesRes] = await Promise.all([
-          supabase.from('config').select('id, name, title, org, timezone, working_days, start_hour, end_hour, buffer_minutes, max_days_ahead, min_advance_hours, day_schedules').single(),
+          supabase.from('config').select('id, name, title, org, timezone, working_days, start_hour, end_hour, buffer_minutes, max_days_ahead, min_advance_hours, day_schedules, office_address').single(),
           supabase.from('event_types').select('id, name, emoji, duration, description, extra_fields, sort_order, phone_mode').order('sort_order'),
         ])
         if (configRes.data) setConfig(configRes.data)
@@ -287,7 +305,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ year, month, event_type_id: currentType.id }),
+            body: JSON.stringify({ year, month, event_type_id: currentType.id, ...(availabilitySlug ? { proposed_link_slug: availabilitySlug } : {}) }),
           }
         )
         if (!res.ok) {
@@ -338,7 +356,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
 
     fetchMonthAvailability()
     return () => { cancelled = true }
-  }, [selectedType?.id, calMonth.getMonth(), calMonth.getFullYear(), config, step])
+  }, [selectedType?.id, calMonth.getMonth(), calMonth.getFullYear(), config, step, availabilitySlug])
 
   // When a date is selected, use cached busy data if available, otherwise fetch
   useEffect(() => {
@@ -357,7 +375,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ date: selectedDate!.toISOString(), event_type_id: selectedType?.id }),
+            body: JSON.stringify({ date: selectedDate!.toISOString(), event_type_id: selectedType?.id, ...(availabilitySlug ? { proposed_link_slug: availabilitySlug } : {}) }),
           }
         )
         const data = await res.json()
@@ -368,7 +386,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
       setLoadingSlots(false)
     }
     fetchAvailability()
-  }, [selectedDate, config, selectedType?.id, monthBusyMap])
+  }, [selectedDate, config, selectedType?.id, monthBusyMap, availabilitySlug])
 
   // Safety net: if loading takes >12s, show a retry prompt instead of eternal skeleton.
   useEffect(() => {
@@ -443,6 +461,8 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
               // When the guest arrived via a proposed-slot email, pass the slug
               // so the book function can verify the slot was offered and mark
               // the link as used. Fase 5 will wire the backend validation.
+              // Presencial solo aplica sin link propuesto (el link define su lugar).
+              ...(inPerson && !preselectedSlot && !proposedWindow ? { in_person: true } : {}),
               ...(preselectedSlot ? { proposed_link_slug: preselectedSlot.proposedLinkSlug } : proposedWindow ? { proposed_link_slug: proposedWindow.slug } : {}),
             }),
           }
@@ -454,6 +474,9 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
           return
         }
         if (data.meet_link) setMeetLink(data.meet_link)
+        if (data.location_type === 'in_person') {
+          setBookedLocation({ type: 'in_person', address: data.location_address ?? locationAddress })
+        }
       }
       setStep('success')
     } catch {
@@ -470,6 +493,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
     setError('')
     setBusySlots([])
     setMeetLink(null)
+    setBookedLocation(null)
     if (filterType && selectedType) {
       setStep('date')
     } else {
@@ -635,6 +659,11 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                   <div className="min-w-0">
                     <div className="font-semibold text-[15px]">{selectedType.name}</div>
                     <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{selectedType.duration} min</div>
+                    {previewLocation && (
+                      <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                        {locationLabel(previewLocation.type, previewLocation.address)}
+                      </div>
+                    )}
                     {selectedType.description && (
                       <div className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>{selectedType.description}</div>
                     )}
@@ -1003,8 +1032,19 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
                   <div className="flex justify-between py-2"><span style={{ color: 'var(--text-tertiary)' }}>Duración</span><span className="font-semibold">{selectedType.duration} min</span></div>
                 </div>
 
+                {/* Lugar (presencial) */}
+                {bookedLocation?.type === 'in_person' && bookedLocation.address && (
+                  <div className="animate-slide-up" style={{ animationDelay: '0.5s', animationFillMode: 'backwards' }}>
+                    <a href={mapsUrl(bookedLocation.address)} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 mt-6 text-sm font-semibold no-underline hover:underline"
+                      style={{ color: 'var(--accent-text)' }}>
+                      Lugar: {bookedLocation.address}
+                    </a>
+                  </div>
+                )}
+
                 {/* Google Meet button */}
-                {meetLink && (
+                {meetLink && bookedLocation?.type !== 'in_person' && (
                   <div className="animate-slide-up" style={{ animationDelay: '0.5s', animationFillMode: 'backwards' }}>
                     <a href={meetLink} target="_blank" rel="noopener noreferrer"
                       className="btn-meet inline-flex items-center gap-2.5 px-6 py-3.5 rounded-[14px] mt-6 text-sm font-semibold no-underline"

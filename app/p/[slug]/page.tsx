@@ -19,6 +19,7 @@ import BookingPage, { PreselectedSlot } from '@/components/BookingPage'
 import ForcedBookingForm from '@/components/ForcedBookingForm'
 import { CVLogoFull } from '@/components/CVLogo'
 import TimezoneSelector from '@/components/TimezoneSelector'
+import { locationLabel, mapsUrl, LocationType } from '@/lib/location'
 import { groupSlotsByDay } from '@/lib/calendarUi'
 import {
   detectTimezone, formatTimeInTz, sameTz, HOST_TZ_FALLBACK,
@@ -42,6 +43,8 @@ interface ProposalData {
   window_end?: string | null
   duration_minutes?: number | null
   title?: string | null
+  location_type?: LocationType // ausente en deploys antiguos => 'meet'
+  location_address?: string | null
 }
 
 const DAYS_ES_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -83,7 +86,7 @@ export default function ProposedSlotLandingPage() {
   const [data, setData] = useState<ProposalData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [booked, setBooked] = useState<{ meet_link?: string | null; email: string } | null>(null)
+  const [booked, setBooked] = useState<{ meet_link?: string | null; location_type?: LocationType; location_address?: string | null; email: string } | null>(null)
 
   // Guest TZ — auto-detected from localStorage on first render (client only).
   const [guestTz, setGuestTz] = useState<string>(() => {
@@ -150,6 +153,11 @@ export default function ProposedSlotLandingPage() {
     }
   }, [data, tIdx])
 
+  const isInPerson = data?.location_type === 'in_person'
+  const locationInfo = data && isInPerson
+    ? { type: 'in_person' as const, address: data.location_address ?? null }
+    : null
+
   // ─── Loading ────────────────────────────────────────────────────────
   if (loading) {
     return (
@@ -184,7 +192,12 @@ export default function ProposedSlotLandingPage() {
           <div className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
             Te llegó la invitación a <strong>{booked.email}</strong>.
           </div>
-          {booked.meet_link && (
+          {booked.location_type === 'in_person' && booked.location_address && (
+            <a href={mapsUrl(booked.location_address)} target="_blank" rel="noopener noreferrer" className="btn-primary inline-block !py-2.5">
+              Lugar: {booked.location_address}
+            </a>
+          )}
+          {booked.location_type !== 'in_person' && booked.meet_link && (
             <a href={booked.meet_link} target="_blank" rel="noopener noreferrer" className="btn-primary inline-block !py-2.5">
               Link de la videollamada
             </a>
@@ -225,12 +238,18 @@ export default function ProposedSlotLandingPage() {
 
   // ─── Booking form (slot pre-selected via ?t=N) ──────────────────────
   if (selectedPreselect) {
-    return <BookingPage preselectedSlot={selectedPreselect} />
+    return <BookingPage preselectedSlot={selectedPreselect} proposedLocation={locationInfo} />
   }
 
   // ─── Link QR con ventana de días: calendario normal acotado ─────────
   if (data.mode === 'window' && data.window_end) {
-    return <BookingPage filterType={data.event_type.id} proposedWindow={{ slug: data.slug, windowEnd: data.window_end }} />
+    return (
+      <BookingPage
+        filterType={data.event_type.id}
+        proposedWindow={{ slug: data.slug, windowEnd: data.window_end }}
+        proposedLocation={locationInfo}
+      />
+    )
   }
 
   const et = data.event_type
@@ -261,6 +280,11 @@ export default function ProposedSlotLandingPage() {
                 ({formatTimeInTz(iso, hostTz)} hora de Santiago)
               </div>
             )}
+            {locationInfo && (
+              <div className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+                {locationLabel(locationInfo.type, locationInfo.address)}
+              </div>
+            )}
             <div className="h-px my-5" style={{ background: 'var(--border)' }} />
             <ForcedBookingForm
               slug={data.slug}
@@ -268,6 +292,7 @@ export default function ProposedSlotLandingPage() {
               datetime={iso}
               guestTz={guestTz}
               emailHint={data.guest_email_hint}
+              inPerson={isInPerson}
               onBooked={setBooked}
             />
           </div>
@@ -292,6 +317,11 @@ export default function ProposedSlotLandingPage() {
           <div className="min-w-0">
             <div className="text-2xl font-display" style={{ letterSpacing: '-0.3px' }}>{headerTitle}</div>
             <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{headerDuration} min &middot; Elige un horario</div>
+            {locationInfo && (
+              <div className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {locationLabel(locationInfo.type, locationInfo.address)}
+              </div>
+            )}
           </div>
         </div>
 
