@@ -6,6 +6,26 @@ import { Config, EventType, ExtraField } from '@/lib/types'
 import { renderTemplate, validateTemplate, TemplateContext } from '@/lib/calendarTemplate'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
 import ForcedSlotsModal from '@/components/ForcedSlotsModal'
+import { isReservedTypeId } from '@/lib/location'
+import { diffGuides, AGENT_GUIDE_MAX, OFFICE_ADDRESS_MAX } from '@/lib/agentGuides'
+
+const RESERVED_ID_MSG = 'Ese ID está reservado (no puede terminar en -p ni ser una ruta del sistema)'
+
+interface AgentContextType { id: string; name: string; duration: number; description: string; agent_guide: string | null }
+interface AgentContext { office_address: string; types: AgentContextType[] }
+
+const AGENT_CONTEXT_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/agent-context`
+
+async function agentContextRequest(method: 'GET' | 'PUT', body?: unknown): Promise<Record<string, unknown>> {
+  const { data: { session } } = await supabase.auth.getSession()
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`
+  const res = await fetch(AGENT_CONTEXT_URL, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  let json: Record<string, unknown> = {}
+  try { json = await res.json() } catch { /* */ }
+  if (!res.ok) throw new Error(typeof json.error === 'string' ? json.error : `Error ${res.status}`)
+  return json
+}
 
 type EditingEventType = Omit<EventType, 'sort_order'> & { sort_order?: number }
 
@@ -281,6 +301,15 @@ export default function SettingsPage() {
   const [isNewType, setIsNewType] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
   const [typeSaving, setTypeSaving] = useState(false)
+  const [typeIdError, setTypeIdError] = useState<string | null>(null)
+
+  // Dirección de oficina + guías para Claude (edge function agent-context)
+  const [agentCtx, setAgentCtx] = useState<AgentContext | null>(null)
+  const [agentCtxError, setAgentCtxError] = useState<string | null>(null)
+  const [addressDraft, setAddressDraft] = useState('')
+  const [guideDrafts, setGuideDrafts] = useState<Record<string, string>>({})
+  const [agentSaving, setAgentSaving] = useState(false)
+  const [agentSaveMsg, setAgentSaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   // Template editor refs
   const titleTemplateRef = useRef<HTMLTextAreaElement>(null)
@@ -320,7 +349,44 @@ export default function SettingsPage() {
       }
     } catch { /* */ }
 
+    await loadAgentContext()
     setLoading(false)
+  }
+
+  async function loadAgentContext() {
+    try {
+      const data = (await agentContextRequest('GET')) as unknown as AgentContext
+      setAgentCtx(data)
+      setAgentCtxError(null)
+      setAddressDraft(data.office_address ?? '')
+      setGuideDrafts(Object.fromEntries(data.types.map(t => [t.id, t.agent_guide ?? ''])))
+    } catch (e) {
+      setAgentCtx(null)
+      setAgentCtxError(e instanceof Error ? e.message : 'No se pudo cargar')
+    }
+  }
+
+  const guideChanges = agentCtx
+    ? diffGuides(Object.fromEntries(agentCtx.types.map(t => [t.id, t.agent_guide])), guideDrafts)
+    : []
+  const addressChanged = !!agentCtx && addressDraft.trim() !== (agentCtx.office_address ?? '').trim()
+
+  const saveAgentContext = async () => {
+    if (!agentCtx) return
+    const body: { office_address?: string; guides?: typeof guideChanges } = {}
+    if (addressChanged) body.office_address = addressDraft.trim()
+    if (guideChanges.length) body.guides = guideChanges
+    if (!addressChanged && !guideChanges.length) return
+    setAgentSaving(true)
+    setAgentSaveMsg(null)
+    try {
+      await agentContextRequest('PUT', body)
+      await loadAgentContext()
+      setAgentSaveMsg({ ok: true, text: 'Guardado' })
+    } catch (e) {
+      setAgentSaveMsg({ ok: false, text: e instanceof Error ? e.message : 'No se pudo guardar' })
+    }
+    setAgentSaving(false)
   }
 
   // Kicks off the Google OAuth flow. Used to connect the first time AND to
@@ -378,6 +444,7 @@ export default function SettingsPage() {
   }
 
   const cancelEditing = () => {
+    setTypeIdError(null)
     setEditingType(null)
     setIsNewType(false)
   }
@@ -390,6 +457,7 @@ export default function SettingsPage() {
     if (key === 'name' && isNewType) {
       updated.id = generateSlug(value)
     }
+    if (key === 'name' || key === 'id') setTypeIdError(null)
     setEditingType(updated)
   }
 
@@ -422,6 +490,10 @@ export default function SettingsPage() {
 
   const saveEventType = async () => {
     if (!editingType || !editingType.name.trim()) return
+    if (isNewType && isReservedTypeId(editingType.id || generateSlug(editingType.name))) {
+      setTypeIdError(RESERVED_ID_MSG)
+      return
+    }
     setTypeSaving(true)
 
     const data = {
@@ -512,6 +584,9 @@ export default function SettingsPage() {
                   onChange={e => isNewType && updateEditingField('id', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                   style={!isNewType ? { opacity: 0.6 } : {}} />
               </div>
+              {isNewType && (typeIdError || isReservedTypeId(editingType.id)) && (
+                <div className="text-xs mt-1" style={{ color: 'var(--error)' }}>{RESERVED_ID_MSG}</div>
+              )}
             </div>
 
             {/* Emoji */}
@@ -665,7 +740,7 @@ export default function SettingsPage() {
 
           {/* Save / Cancel */}
           <div className="flex items-center gap-3 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
-            <button onClick={saveEventType} disabled={typeSaving || !editingType.name.trim()} className="btn-primary">
+            <button onClick={saveEventType} disabled={typeSaving || !editingType.name.trim() || (isNewType && isReservedTypeId(editingType.id))} className="btn-primary">
               {typeSaving ? 'Guardando...' : isNewType ? 'Crear tipo de reunión' : 'Guardar cambios'}
             </button>
             <button onClick={cancelEditing} className="btn-secondary">Cancelar</button>
@@ -875,6 +950,57 @@ export default function SettingsPage() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Oficina y guías para Claude */}
+      <div className="card p-5 sm:p-7 md:col-span-2 md:order-5">
+        <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">&#127970; Oficina y guías para Claude</h2>
+        {agentCtxError && (
+          <div className="text-sm mb-3 px-3 py-2 rounded-[8px]" style={{ background: 'var(--warn-fill)', color: 'var(--warn-text)' }}>
+            No se pudo cargar la dirección y las guías ({agentCtxError}).{' '}
+            <button onClick={loadAgentContext} className="underline cursor-pointer bg-transparent border-none" style={{ color: 'inherit', fontFamily: 'inherit' }}>Reintentar</button>
+          </div>
+        )}
+        {agentCtx && (
+          <>
+            <div className="mb-5">
+              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>Dirección de la oficina</label>
+              <input className="form-input" maxLength={OFFICE_ADDRESS_MAX} value={addressDraft}
+                onChange={e => { setAddressDraft(e.target.value); setAgentSaveMsg(null) }}
+                placeholder="Av. Ejemplo 123, Of. 45, Santiago" />
+              <div className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>
+                Se usa en las reuniones presenciales (links terminados en -p).
+              </div>
+            </div>
+            <div className="space-y-4 mb-5">
+              {agentCtx.types.map(t => (
+                <div key={t.id}>
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                    {t.name} — Cuándo usarlo (guía para Claude)
+                  </label>
+                  <textarea className="form-input !min-h-[72px] !resize-y" rows={2} maxLength={AGENT_GUIDE_MAX}
+                    value={guideDrafts[t.id] ?? ''}
+                    onChange={e => { setGuideDrafts({ ...guideDrafts, [t.id]: e.target.value }); setAgentSaveMsg(null) }}
+                    placeholder="Ej: Primera llamada con fundadores que aún no conocemos." />
+                  <div className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>Solo la ven tú y Claude; los invitados no.</div>
+                </div>
+              ))}
+              {eventTypes.some(t => !t.is_active) && (
+                <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                  Los tipos inactivos no tienen guía editable; actívalos para configurarla.
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={saveAgentContext} disabled={agentSaving || (!addressChanged && guideChanges.length === 0)} className="btn-primary">
+                {agentSaving ? 'Guardando...' : 'Guardar'}
+              </button>
+              {agentSaveMsg && (
+                <span className="text-sm" style={{ color: agentSaveMsg.ok ? 'var(--success)' : 'var(--error)' }}>{agentSaveMsg.text}</span>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Google Calendar */}
