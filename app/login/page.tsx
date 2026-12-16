@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { CVLogoFull } from '@/components/CVLogo'
+import { safeNextPath, NEXT_COOKIE } from '@/lib/safeNext'
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false)
@@ -21,6 +22,16 @@ export default function LoginPage() {
   const handleGoogleLogin = async () => {
     setLoading(true)
     setError('')
+
+    // Destino tras login (p. ej. volver a /oauth/consent). Solo rutas relativas del
+    // mismo origen; se guarda en una cookie corta que lee /auth/callback, así la
+    // redirect URL registrada en Supabase no cambia.
+    const next = safeNextPath(new URLSearchParams(window.location.search).get('next'))
+    if (next) {
+      document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; Path=/; Max-Age=600; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`
+    } else {
+      document.cookie = `${NEXT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
+    }
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
