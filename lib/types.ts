@@ -13,6 +13,7 @@ export interface Config {
   google_calendar_token?: unknown
   google_calendar_id?: string
   notification_email?: string
+  office_address?: string | null
   day_schedules?: Record<string, { start: string; end: string }>
 }
 

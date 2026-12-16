@@ -12,6 +12,7 @@ import { detectTimezone, wallTimeInTzToDate, formatTimeInTz, sameTz, HOST_TZ_FAL
 import { useIsAdmin } from '@/lib/useIsAdmin'
 import ProposedSlotsModal from '@/components/ProposedSlotsModal'
 import { isDayBeforeWindowEnd } from '@/lib/windowLink'
+import { resolveTypeParam } from '@/lib/location'
 
 const TZ_STORAGE_KEY = 'agenda_guest_tz_v1'
 
@@ -121,6 +122,9 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
   const [eventTypes, setEventTypes] = useState<EventType[]>([])
   const [loading, setLoading] = useState(true)
   const [loadTimeout, setLoadTimeout] = useState(false)
+  // filterType llega crudo de la URL (puede ser `{tipo}-p`); se resuelve al cargar los tipos.
+  const [resolvedTypeId, setResolvedTypeId] = useState<string | undefined>(filterType)
+  const [inPerson, setInPerson] = useState(false) // usado por la UI presencial (Task 7)
 
   const [selectedType, setSelectedType] = useState<EventType | null>(null)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
@@ -212,10 +216,15 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
               }))
             }
           } else if (filterType) {
-            const match = typesRes.data.find((t: EventType) => t.id === filterType)
-            if (match) {
+            const resolved = resolveTypeParam(filterType, typesRes.data.map((t: EventType) => t.id))
+            const match = resolved && typesRes.data.find((t: EventType) => t.id === resolved.typeId)
+            if (resolved && match) {
+              setResolvedTypeId(resolved.typeId)
+              setInPerson(resolved.inPerson)
               setSelectedType(match)
               setStep('date')
+            } else {
+              setRescheduleError('Este tipo de reunión no existe.')
             }
           }
         }
@@ -556,7 +565,7 @@ export default function BookingPage({ filterType, rescheduleToken, preselectedSl
     : preselectedSlot && selectedType
       ? eventTypes.filter(t => t.id === selectedType.id)
       : filterType
-        ? eventTypes.filter(t => t.id === filterType)
+        ? eventTypes.filter(t => t.id === resolvedTypeId)
         : eventTypes
 
   return (
