@@ -35,10 +35,17 @@ export function normalizeSlot(input: string, tz: string): string | null {
   if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d ||
       h > 23 || mi > 59 || sec > 59) return null
 
-  // Dos pasadas para resolver correctamente los bordes de cambio de horario.
-  let utc = guess - tzOffsetMs(guess, tz)
-  utc = guess - tzOffsetMs(utc, tz)
-  return new Date(utc).toISOString()
+  // Se prueban los offsets vigentes un día antes y un día después. Hora ambigua (fin de
+  // horario de verano): gana la primera ocurrencia. Hora inexistente (salto de septiembre,
+  // p. ej. 00:30 que pasa de 00:00 a 01:00): se corre hacia adelante usando el offset previo
+  // (00:30 -> 01:30 local).
+  const o1 = tzOffsetMs(guess - 86400000, tz)
+  const o2 = tzOffsetMs(guess + 86400000, tz)
+  for (const o of o1 === o2 ? [o1] : [o1, o2]) {
+    const cand = guess - o
+    if (tzOffsetMs(cand, tz) === o) return new Date(cand).toISOString()
+  }
+  return new Date(guess - o1).toISOString()
 }
 
 export function slotLabel(isoUtc: string, tz: string): string {
@@ -57,7 +64,7 @@ export function buildLinkResult(
   kind: LinkKind,
   slots: string[],
   tz: string,
-  base: string,
+  _base?: string, // sin uso: las URLs por horario siguen la `url` que devuelve el backend
 ): { url: string; slug: string; expires_at: string; slot_links?: { label: string; url: string }[] } {
   const out: { url: string; slug: string; expires_at: string; slot_links?: { label: string; url: string }[] } = {
     url: api.url,
@@ -65,7 +72,9 @@ export function buildLinkResult(
     expires_at: api.expires_at,
   }
   if (kind === 'proposal') {
-    out.slot_links = slots.map((s, i) => ({ label: slotLabel(s, tz), url: `${base}/p/${api.slug}?t=${i}` }))
+    // El backend guarda los horarios ordenados cronológicamente; `?t=i` indexa ese arreglo.
+    const sorted = [...slots].sort((x, y) => new Date(x).getTime() - new Date(y).getTime())
+    out.slot_links = sorted.map((s, i) => ({ label: slotLabel(s, tz), url: `${api.url}?t=${i}` }))
   }
   return out
 }

@@ -24,6 +24,8 @@ const LIST_DESC =
   'general (url_meet o url_in_person) en vez de crear un link a medida.'
 
 const CREATE_DESC =
+  'Antes de elegir event_type_id, lee agent_guide de cada tipo (list_meeting_types); si no hay horarios concretos acordados, ' +
+  'prefiere el link general del tipo (url_meet / url_in_person) en vez de crear un link a medida.\n\n' +
   'Crea un link a medida de agendamiento para un invitado y devuelve url, slug, expires_at y, para proposal, una URL por ' +
   'horario con su etiqueta en hora de Chile, lista para pegar en un correo. Los horarios van en ISO 8601 con offset; si ' +
   'llegan sin offset se interpretan en hora de Chile (America/Santiago).\n\n' +
@@ -31,7 +33,7 @@ const CREATE_DESC =
   '- proposal: ya miraste el calendario y quieres ofrecer 2–5 opciones concretas (el invitado elige una).\n' +
   '- forced: el horario ya está acordado con la persona, o es fuera de la disponibilidad normal. Va con título propio ' +
   '(requiere title y duration_minutes; 1–10 horarios).\n' +
-  '- window: "agenda cuando quieras en los próximos N días", para follow-ups sin ssin fecha fija (sin horarios; window_days 2–14).\n' +
+  '- window: "agenda cuando quieras en los próximos N días", para follow-ups sin fecha fija (sin horarios; window_days 2–14).\n' +
   '- Presencial: cuando la reunión debe ser en persona (location in_person). Si no es en la oficina, indica la dirección en address.'
 
 export function registerAgendaTools(server: { registerTool: (...args: any[]) => unknown }) {
@@ -81,7 +83,13 @@ export function registerAgendaTools(server: { registerTool: (...args: any[]) => 
       const token = tokenOf(ctx)
       if (!token) return fail('No autenticado.')
 
-      const rawSlots: string[] = a.kind === 'window' ? [] : (a.slots ?? [])
+      if (a.kind === 'window' && (a.slots?.length ?? 0) > 0) {
+        return fail('Un link de ventana no lleva horarios; usa window_days.')
+      }
+      if (a.kind === 'forced' && (!a.title?.trim() || !a.duration_minutes)) {
+        return fail('Un link forced requiere title y duration_minutes.')
+      }
+      const rawSlots: string[] = a.slots ?? []
       const normalized: string[] = []
       const bad: string[] = []
       for (const s of rawSlots) {
@@ -93,6 +101,7 @@ export function registerAgendaTools(server: { registerTool: (...args: any[]) => 
         return fail(`Horarios inválidos (usa ISO 8601, p. ej. 2027-01-14T10:00:00-03:00): ${bad.map((b) => JSON.stringify(b)).join(', ')}`)
       }
 
+      normalized.sort((x, y) => new Date(x).getTime() - new Date(y).getTime())
       const mode = a.kind === 'proposal' ? 'standard' : a.kind
       const body: Record<string, unknown> = {
         event_type_id: a.event_type_id,
