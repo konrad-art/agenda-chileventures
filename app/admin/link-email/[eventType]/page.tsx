@@ -41,7 +41,7 @@ export default function AdminLinkEmailPage() {
       const [configRes, etRes] = await Promise.all([
         supabase
           .from('config')
-          .select('id, name, title, org, timezone, working_days, start_hour, end_hour, buffer_minutes, max_days_ahead, min_advance_hours, day_schedules')
+          .select('id, name, title, org, timezone, working_days, start_hour, end_hour, buffer_minutes, max_days_ahead, min_advance_hours, day_schedules, office_address')
           .single(),
         supabase
           .from('event_types')

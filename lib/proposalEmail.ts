@@ -15,6 +15,7 @@
 // - Hard max width 520px so it doesn't blow up the compose box
 
 import { tzAbbreviation } from './timezone'
+import { mapsUrl, type LocationType } from './location'
 
 const DAYS_ES_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 const MONTHS_ES_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -34,6 +35,8 @@ export interface BuildEmailOpts {
   note?: string | null
   /** Optional full-calendar URL ("/{eventType}") for the "no me sirven" link. */
   fullBookingUrl?: string | null
+  /** Lugar de la reunión. Solo se muestra una línea "Lugar" si es presencial. */
+  location?: { type: LocationType; address: string | null }
 }
 
 interface FormattedSlot {
@@ -90,7 +93,8 @@ function esc(s: string): string {
 
 /** Build both renderings. Pure function — no DOM, no clipboard, no fetch. */
 export function buildProposalEmail(opts: BuildEmailOpts): { html: string; text: string } {
-  const { url, slots, hostTz, eventTypeName, duration, note, fullBookingUrl } = opts
+  const { url, slots, hostTz, eventTypeName, duration, note, fullBookingUrl, location } = opts
+  const inPersonAddress = location?.type === 'in_person' && location.address?.trim() ? location.address.trim() : null
   const formatted = slots.map((iso) => formatSlot(iso, hostTz))
   const tzAbbr = tzAbbreviation(hostTz, new Date(slots[0] || Date.now()))
   // "Santiago" out of "America/Santiago" — for the footer hint
@@ -120,6 +124,14 @@ export function buildProposalEmail(opts: BuildEmailOpts): { html: string; text: 
         </td>
       </tr>
     </table>`
+
+  const locationHtml = inPersonAddress
+    ? `<p style="margin:0 0 12px 0; font-size:13px; line-height:1.5; color:#1a2438;">
+         📍 <strong>Lugar:</strong>
+         <a href="${esc(mapsUrl(inPersonAddress))}" target="_blank" rel="noopener noreferrer"
+            style="color:#2d8cc2; text-decoration:none;">${esc(inPersonAddress)}</a>
+       </p>`
+    : ''
 
   // Each slot row is an <a> wrapping a 2-cell table so the whole row is tappable.
   // Background + border-radius style it like a button.
@@ -161,7 +173,7 @@ export function buildProposalEmail(opts: BuildEmailOpts): { html: string; text: 
   // so the buttons feel like compact "menu items" instead of full-width bars.
   // Note: no signoff — the host signs the surrounding email manually.
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#1a2438; max-width:520px;">
-${noteHtml}${tzBannerHtml}<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse; max-width:360px;">
+${noteHtml}${tzBannerHtml}${locationHtml}<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse; max-width:360px;">
 ${slotRows}</table>${fullLinkHtml}${tzHint}</div>`
 
   // ─── Plain text fallback ─────────────────────────────────────────────
@@ -171,6 +183,9 @@ ${slotRows}</table>${fullLinkHtml}${tzHint}</div>`
     lines.push('')
   }
   lines.push(`🌎 Horarios en hora de ${tzCity} (${tzAbbr}). Ver en tu zona: ${url}`)
+  if (inPersonAddress) {
+    lines.push(`Lugar: ${inPersonAddress} (${mapsUrl(inPersonAddress)})`)
+  }
   lines.push('')
   formatted.forEach((s, idx) => {
     lines.push(`${idx + 1}. ${s.dayLabel} · ${s.timeLabel} → ${url}?t=${idx}`)

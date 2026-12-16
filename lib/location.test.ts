@@ -1,7 +1,7 @@
 // lib/location.test.ts
 // Run: npx tsx lib/location.test.ts
 
-import { resolveTypeParam, isReservedTypeId, locationLabel, mapsUrl } from './location'
+import { resolveTypeParam, isReservedTypeId, locationLabel, mapsUrl, normalizeAddress, isOffSite } from './location'
 
 let passed = 0
 let failed = 0
@@ -34,6 +34,14 @@ console.log('location')
 assert('label presencial', locationLabel('in_person', 'X'), 'Presencial · X')
 assert('label meet', locationLabel('meet', null), 'Google Meet')
 assert('mapsUrl', mapsUrl('Av. A 1, Santiago'), 'https://www.google.com/maps/search/?api=1&query=Av.%20A%201%2C%20Santiago')
+
+console.log('normalizeAddress / isOffSite')
+const OFFICE = 'Los Militares 4611, piso 17, Las Condes'
+assert('normaliza', normalizeAddress('  Los  MILITARES\t4611 '), 'los militares 4611')
+assert('meet nunca off-site', isOffSite('meet', 'Otra 1', OFFICE), false)
+assert('presencial en oficina', isOffSite('in_person', '  los militares 4611,  PISO 17, las condes ', OFFICE), false)
+assert('presencial otra dirección', isOffSite('in_person', 'Av. Apoquindo 3000', OFFICE), true)
+assert('presencial vacía = oficina', isOffSite('in_person', '   ', OFFICE), false)
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

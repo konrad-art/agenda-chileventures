@@ -32,3 +32,15 @@ export function locationLabel(type: LocationType, address: string | null): strin
 export function mapsUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
 }
+
+/** Trim, minúsculas y espacios colapsados — para comparar direcciones. */
+export function normalizeAddress(a: string): string {
+  return a.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+/** Presencial en una dirección distinta a la oficina (blank = oficina). */
+export function isOffSite(type: LocationType, address: string, office: string): boolean {
+  if (type !== 'in_person') return false
+  const a = normalizeAddress(address)
+  return a !== '' && a !== normalizeAddress(office)
+}

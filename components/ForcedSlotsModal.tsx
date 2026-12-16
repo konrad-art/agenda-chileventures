@@ -19,6 +19,8 @@ import ModalShell from './ui/ModalShell'
 import MonthCalendar from './ui/MonthCalendar'
 import SlotGrid, { type SlotItem } from './ui/SlotGrid'
 import SelectedChips from './ui/SelectedChips'
+import LocationPicker, { DEFAULT_OFFICE_ADDRESS } from './ui/LocationPicker'
+import type { LocationType } from '@/lib/location'
 
 interface SelectedSlot {
   iso: string   // canonical ISO UTC (lo que se envía)
@@ -61,6 +63,10 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [selectedSlots, setSelectedSlots] = useState<SelectedSlot[]>([])
   const [busyMap, setBusyMap] = useState<Record<string, BusyBlock[]>>({})
+
+  const officeAddress = config.office_address?.trim() || DEFAULT_OFFICE_ADDRESS
+  const [locationType, setLocationType] = useState<LocationType>('meet')
+  const [locationAddress, setLocationAddress] = useState(officeAddress)
 
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState<number>(eventType.duration)
@@ -169,6 +175,8 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
             note: note.trim() || undefined,
             guest_email_hint: guestEmailHint.trim() || undefined,
             expires_in_days: expiresDays,
+            location_type: locationType,
+            ...(locationType === 'in_person' ? { location_address: locationAddress.trim() } : {}),
           }),
         },
       )
@@ -194,8 +202,9 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
       duration,
       note: note.trim() || null,
       fullBookingUrl: null,
+      location: { type: locationType, address: locationType === 'in_person' ? (locationAddress.trim() || officeAddress) : null },
     })
-  }, [result, selectedSlots, hostTz, displayTitle, duration, note])
+  }, [result, selectedSlots, hostTz, displayTitle, duration, note, locationType, locationAddress, officeAddress])
 
   function flashCopied(kind: 'url' | 'email' | 'wa') {
     setCopied(kind)
@@ -297,6 +306,13 @@ export default function ForcedSlotsModal({ eventType, config, onClose }: Props) 
     >
       {!result ? (
         <>
+          <LocationPicker
+            type={locationType}
+            address={locationAddress}
+            onTypeChange={setLocationType}
+            onAddressChange={setLocationAddress}
+          />
+
           <SelectedChips
             chips={selectedSlots.map((s) => ({ key: s.iso, label: chipLabel(s.date, s.label), warn: isWarn(s) }))}
             max={MAX_SLOTS}

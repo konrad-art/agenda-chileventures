@@ -16,6 +16,8 @@ import ModalShell from './ui/ModalShell'
 import MonthCalendar, { type DayState } from './ui/MonthCalendar'
 import SlotGrid from './ui/SlotGrid'
 import SelectedChips from './ui/SelectedChips'
+import LocationPicker, { DEFAULT_OFFICE_ADDRESS } from './ui/LocationPicker'
+import { isOffSite, type LocationType } from '@/lib/location'
 
 interface BusySlot { start: string; end: string }
 
@@ -71,6 +73,17 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
   const [fullyBusyDates, setFullyBusyDates] = useState<Set<string>>(new Set())
   const [loadingDay, setLoadingDay] = useState(false)
 
+  const officeAddress = config.office_address?.trim() || DEFAULT_OFFICE_ADDRESS
+  const [locationType, setLocationType] = useState<LocationType>('meet')
+  const [locationAddress, setLocationAddress] = useState(officeAddress)
+  // Dirección con debounce: solo esta dispara refetch de disponibilidad.
+  const [debouncedAddress, setDebouncedAddress] = useState(officeAddress)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedAddress(locationAddress), 500)
+    return () => clearTimeout(t)
+  }, [locationAddress])
+  const offSite = isOffSite(locationType, debouncedAddress, officeAddress)
+
   const [note, setNote] = useState('')
   const [expiresDays, setExpiresDays] = useState(DEFAULT_EXPIRES_DAYS)
   const [guestNameHint, setGuestNameHint] = useState('')
@@ -84,6 +97,13 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
 
   const [triedSubmit, setTriedSubmit] = useState(false)
 
+  // Al cambiar off-site, la disponibilidad cacheada deja de valer: se descarta
+  // (declarado antes de los efectos de carga para que corra primero).
+  useEffect(() => {
+    setMonthBusyMap({})
+    setFullyBusyDates(new Set())
+  }, [offSite])
+
   // Load month availability whenever the visible month changes.
   useEffect(() => {
     let cancelled = false
@@ -96,6 +116,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
             headers: await adminAvailabilityHeaders(),
             body: JSON.stringify({
               extended: true, // admin: sin tope de días futuros
+              ...(offSite ? { off_site: true } : {}),
               year: calMonth.getFullYear(),
               month: calMonth.getMonth() + 1,
               event_type_id: eventType.id,
@@ -132,7 +153,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
     }
     load()
     return () => { cancelled = true }
-  }, [calMonth, eventType.id, eventType.duration, config, hostTz])
+  }, [calMonth, eventType.id, eventType.duration, config, hostTz, offSite])
 
   // Refresh per-day data if it wasn't in the cached month payload (e.g. clicked
   // a day right after switching months and the month query hadn't returned yet).
@@ -151,6 +172,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
             headers: await adminAvailabilityHeaders(),
             body: JSON.stringify({
               extended: true, // admin: sin tope de días futuros
+              ...(offSite ? { off_site: true } : {}),
               date: selectedDate!.toISOString(),
               event_type_id: eventType.id,
             }),
@@ -167,7 +189,7 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
     }
     load()
     return () => { cancelled = true }
-  }, [selectedDate, eventType.id, monthBusyMap])
+  }, [selectedDate, eventType.id, monthBusyMap, offSite])
 
   const daySlots = useMemo<TimeSlot[]>(() => {
     if (!selectedDate) return []
@@ -239,6 +261,8 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
             guest_name_hint: guestNameHint.trim() || undefined,
             guest_email_hint: guestEmailHint.trim() || undefined,
             expires_in_days: expiresDays,
+            location_type: locationType,
+            ...(locationType === 'in_person' ? { location_address: locationAddress.trim() } : {}),
           }),
         },
       )
@@ -280,8 +304,9 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
       duration: eventType.duration,
       note: note.trim() || null,
       fullBookingUrl,
+      location: { type: locationType, address: locationType === 'in_person' ? (locationAddress.trim() || officeAddress) : null },
     })
-  }, [result, selectedSlots, hostTz, eventType.id, eventType.name, eventType.duration, note])
+  }, [result, selectedSlots, hostTz, eventType.id, eventType.name, eventType.duration, note, locationType, locationAddress, officeAddress])
 
   async function handleCopyEmail() {
     if (!emailBlock) return
@@ -337,6 +362,13 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
     >
       {!result ? (
         <>
+          <LocationPicker
+            type={locationType}
+            address={locationAddress}
+            onTypeChange={setLocationType}
+            onAddressChange={setLocationAddress}
+          />
+
           <SelectedChips
             chips={selectedSlots.map((s) => ({ key: s.iso, label: chipLabel(s.date, s.slot.label) }))}
             max={MAX_SLOTS}

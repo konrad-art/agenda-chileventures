@@ -299,7 +299,7 @@ export default function SettingsPage() {
 
   async function loadData() {
     const [configRes, typesRes] = await Promise.all([
-      supabase.from('config').select('id, name, title, org, timezone, working_days, start_hour, end_hour, buffer_minutes, max_days_ahead, min_advance_hours, google_calendar_id, notification_email, day_schedules').single(),
+      supabase.from('config').select('id, name, title, org, timezone, working_days, start_hour, end_hour, buffer_minutes, max_days_ahead, min_advance_hours, google_calendar_id, notification_email, day_schedules, office_address').single(),
       supabase.from('event_types').select('*').order('sort_order'),
     ])
     if (configRes.data) {

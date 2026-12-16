@@ -799,3 +799,13 @@ select.form-input {
 }
 .ui-modal-foot .ui-cta { margin-left: 0; }
 .ui-cta:disabled { background: var(--surface-alt); color: var(--off); cursor: not-allowed; }
+
+/* Selector segmentado (LocationPicker) */
+.ui-location { margin-bottom: 12px; }
+.ui-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-alt); }
+.ui-seg button {
+  border: 0; border-radius: 8px; padding: 6px 14px; background: transparent;
+  color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.ui-seg button:hover { color: var(--text); }
+.ui-seg button[data-active] { background: var(--accent); color: var(--on-accent); }
