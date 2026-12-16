@@ -262,7 +262,8 @@ export default function ProposedSlotsModal({ eventType, config, onClose }: Props
             guest_email_hint: guestEmailHint.trim() || undefined,
             expires_in_days: expiresDays,
             location_type: locationType,
-            ...(locationType === 'in_person' ? { location_address: locationAddress.trim() } : {}),
+            // Blank in person = oficina (igual que isOffSite y parseLocationInput del backend).
+            ...(locationType === 'in_person' ? { location_address: locationAddress.trim() || officeAddress } : {}),
           }),
         },
       )
