@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { CVLogoFull } from '@/components/CVLogo'
+import { isValidAuthorizationId } from '@/lib/safeNext'
 
 type State =
   | { kind: 'loading' }
@@ -18,7 +19,9 @@ type State =
 
 function ConsentInner() {
   const params = useSearchParams()
-  const authorizationId = params.get('authorization_id')
+  // auth-js interpola el id tal cual en la URL de la API: solo se acepta un charset seguro.
+  const rawAuthorizationId = params.get('authorization_id')
+  const authorizationId = isValidAuthorizationId(rawAuthorizationId) ? rawAuthorizationId : null
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [busy, setBusy] = useState<'approve' | 'deny' | null>(null)
 
@@ -28,7 +31,7 @@ function ConsentInner() {
 
     async function load() {
       if (!authorizationId) {
-        set({ kind: 'error', message: 'Falta el identificador de autorización.' })
+        set({ kind: 'error', message: 'Falta el identificador de autorización o no es válido.' })
         return
       }
 
@@ -40,11 +43,17 @@ function ConsentInner() {
         return
       }
 
-      const { data: admin } = await supabase
+      const { data: admin, error: adminError } = await supabase
         .from('admins')
         .select('email')
         .eq('email', email)
         .maybeSingle()
+
+      if (adminError) {
+        // Un error transitorio no debe rechazar para siempre a un admin real.
+        set({ kind: 'error', message: 'No se pudo verificar tu acceso. Recarga la página para intentarlo de nuevo.' })
+        return
+      }
 
       if (!admin) {
         const { data } = await supabase.auth.oauth.denyAuthorization(authorizationId, { skipBrowserRedirect: true })

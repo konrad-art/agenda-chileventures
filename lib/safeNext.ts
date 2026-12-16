@@ -22,5 +22,15 @@ export function safeNextPath(raw: string | null | undefined): string | null {
     return null
   }
   if (url.origin !== base) return null
-  return url.pathname + url.search + url.hash
+  const out = url.pathname + url.search + url.hash
+  // Dot segments collapse during normalization (`/.//evil.com` -> `//evil.com`),
+  // so validate the normalized output again.
+  if (!out.startsWith('/') || out.startsWith('//') || out.includes('\\')) return null
+  return out
+}
+
+// authorization_id from Supabase's OAuth server. auth-js interpolates it raw into
+// `/auth/v1/oauth/authorizations/${id}`, so only accept a conservative charset.
+export function isValidAuthorizationId(raw: string | null | undefined): raw is string {
+  return typeof raw === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(raw)
 }
