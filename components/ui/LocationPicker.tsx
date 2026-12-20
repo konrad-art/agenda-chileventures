@@ -4,6 +4,7 @@
 // Presencial muestra un input de dirección (prefijado con la oficina).
 
 import type { LocationType } from '@/lib/location'
+import { useSlidingIndicator } from './useSlidingIndicator'
 
 export const MAX_ADDRESS = 200
 export const DEFAULT_OFFICE_ADDRESS = 'Los Militares 4611, piso 17, Las Condes'
@@ -21,10 +22,11 @@ const OPTIONS: { value: LocationType; label: string }[] = [
 ]
 
 export default function LocationPicker({ type, address, onTypeChange, onAddressChange }: Props) {
+  const segRef = useSlidingIndicator<HTMLDivElement>(type)
   return (
     <div className="ui-location">
       <div className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Lugar</div>
-      <div className="ui-seg" role="radiogroup" aria-label="Lugar de la reunión">
+      <div ref={segRef} className="ui-seg slide-tabs" role="radiogroup" aria-label="Lugar de la reunión">
         {OPTIONS.map((o) => (
           <button
             key={o.value}
@@ -32,6 +34,7 @@ export default function LocationPicker({ type, address, onTypeChange, onAddressC
             role="radio"
             aria-checked={type === o.value}
             data-active={type === o.value ? '' : undefined}
+            className="slide-tab"
             onClick={() => onTypeChange(o.value)}
           >
             {o.label}

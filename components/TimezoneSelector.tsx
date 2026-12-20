@@ -11,6 +11,16 @@ interface Props {
 
 export default function TimezoneSelector({ value, onChange }: Props) {
   const [open, setOpen] = useState(false)
+  // closing: el menú sigue montado ~180 ms para animar su salida hacia el botón.
+  const [closing, setClosing] = useState(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const close = () => {
+    setOpen(false)
+    setClosing(true)
+    if (closeTimer.current) clearTimeout(closeTimer.current)
+    closeTimer.current = setTimeout(() => setClosing(false), 180)
+  }
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current) }, [])
   const [showAll, setShowAll] = useState(false)
   const [search, setSearch] = useState('')
   const ref = useRef<HTMLDivElement>(null)
@@ -20,7 +30,7 @@ export default function TimezoneSelector({ value, onChange }: Props) {
     if (!open) return
     function onDoc(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false)
+        close()
         setSearch('')
         setShowAll(false)
       }
@@ -47,7 +57,8 @@ export default function TimezoneSelector({ value, onChange }: Props) {
     <div ref={ref} className="relative inline-block">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-expanded={open}
         className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline cursor-pointer bg-transparent border-0 p-0"
         style={{ color: 'var(--text-secondary)' }}
         aria-label="Cambiar zona horaria"
@@ -61,9 +72,10 @@ export default function TimezoneSelector({ value, onChange }: Props) {
         <span style={{ opacity: 0.5, fontSize: 9 }}>▾</span>
       </button>
 
-      {open && (
+      {(open || closing) && (
         <div
-          className="absolute z-50 mt-1.5 rounded-[14px] py-1 animate-scale-in"
+          className="menu-pop absolute z-50 mt-1.5 rounded-[14px] py-1"
+          data-state={open ? 'open' : 'closed'}
           style={{
             background: 'var(--surface)',
             border: '1px solid var(--border)',
@@ -92,7 +104,7 @@ export default function TimezoneSelector({ value, onChange }: Props) {
                 key={tz}
                 onClick={() => {
                   onChange(tz)
-                  setOpen(false)
+                  close()
                   setSearch('')
                   setShowAll(false)
                 }}

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { lastPress } from './MotionLayer'
 
 // Marco común de los modales de admin: overlay, cabecera, cuerpo con scroll y pie.
 // < 640px ocupa la pantalla completa.
@@ -14,6 +15,19 @@ export default function ModalShell({
   footer?: ReactNode
   children: ReactNode
 }) {
+  // El modal crece desde el botón que lo abrió (último punto presionado).
+  const boxRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const p = lastPress()
+    if (!box || !p) return
+    // Posición de layout (sin el scale de la animación): offset dentro del overlay fijo.
+    const ov = box.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 }
+    const left = ov.left + box.offsetLeft
+    const top = ov.top + box.offsetTop
+    box.style.transformOrigin = `${p.x - left}px ${p.y - top}px`
+  }, [])
+
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -33,7 +47,7 @@ export default function ModalShell({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="ui-modal animate-scale-in">
+      <div ref={boxRef} className="ui-modal modal-pop">
         <div className="ui-modal-head">
           <div className="ui-modal-icon" aria-hidden>{icon}</div>
           <div className="min-w-0 flex-1">

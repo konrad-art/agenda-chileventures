@@ -695,11 +695,10 @@ export default function SettingsPage() {
 
           {/* Active toggle */}
           <div className="flex items-center gap-3 mb-8 px-4 py-3 rounded-[12px]" style={{ background: 'var(--surface-alt)' }}>
-            <button onClick={() => updateEditingField('is_active', !editingType.is_active)}
-              className="relative w-11 h-6 rounded-full border-none cursor-pointer transition-all"
-              style={{ background: editingType.is_active ? 'var(--accent)' : 'var(--border-strong)' }}>
-              <div className="absolute top-0.5 w-5 h-5 rounded-full bg-[#FFFFFF] shadow transition-all"
-                style={{ left: editingType.is_active ? '22px' : '2px' }} />
+            <button type="button" role="switch" aria-checked={!!editingType.is_active} aria-label="Tipo activo"
+              onClick={() => updateEditingField('is_active', !editingType.is_active)}
+              className="toggle-switch shrink-0" data-on={editingType.is_active ? '' : undefined}>
+              <span className="toggle-dot" />
             </button>
             <span className="text-sm font-medium">{editingType.is_active ? 'Activo — visible para agendar' : 'Inactivo — oculto'}</span>
           </div>
@@ -804,10 +803,14 @@ export default function SettingsPage() {
             const schedule = config.day_schedules?.[dayKey] || { start: `${String(config.start_hour).padStart(2, '0')}:00`, end: `${String(config.end_hour).padStart(2, '0')}:00` }
 
             return (
-              <div key={dayKey} className="flex items-center gap-3 py-2.5 px-3 rounded-[12px] transition-all duration-200" style={{ background: isActive ? 'transparent' : 'var(--surface-alt)', opacity: isActive ? 1 : 0.5 }}>
+              <div key={dayKey} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 px-3 rounded-[12px] transition-all duration-200" style={{ background: isActive ? 'transparent' : 'var(--surface-alt)', opacity: isActive ? 1 : 0.5 }}>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isActive}
+                  aria-label={`${DAYS_SHORT[dayKey]} disponible`}
                   className="toggle-switch shrink-0"
-                  style={{ background: isActive ? 'var(--accent)' : 'var(--border-strong)' }}
+                  data-on={isActive ? '' : undefined}
                   onClick={() => {
                     const wd = isActive
                       ? config.working_days.filter(x => x !== dayNum)
@@ -819,13 +822,13 @@ export default function SettingsPage() {
                     saveConfig(updates)
                   }}
                 >
-                  <div className="toggle-dot" style={{ left: isActive ? '22px' : '2px' }} />
+                  <span className="toggle-dot" />
                 </button>
                 <span className="text-sm font-semibold w-[90px] shrink-0">{DAYS_SHORT[dayKey]}</span>
                 {isActive ? (
-                  <div className="flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-2 text-sm w-full pl-[56px] sm:w-auto sm:pl-0">
                     <select
-                      className="form-input !w-[100px] !py-2 !text-sm shrink-0"
+                      className="form-input flex-1 min-w-0 sm:flex-none sm:!w-[100px] !py-2 !text-sm"
                       value={schedule.start}
                       onChange={e => {
                         const newStart = e.target.value
@@ -838,7 +841,7 @@ export default function SettingsPage() {
                     </select>
                     <span style={{ color: 'var(--text-tertiary)' }}>—</span>
                     <select
-                      className="form-input !w-[100px] !py-2 !text-sm shrink-0"
+                      className="form-input flex-1 min-w-0 sm:flex-none sm:!w-[100px] !py-2 !text-sm"
                       value={schedule.end}
                       onChange={e => {
                         const newEnd = e.target.value

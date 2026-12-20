@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { useSlidingIndicator } from '@/components/ui/useSlidingIndicator'
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
   const pathname = usePathname()
+  const navRef = useSlidingIndicator<HTMLDivElement>(`${pathname}|${authenticated}`)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -71,21 +73,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
 
-        <div className="flex items-center gap-0.5 sm:gap-1 p-1 rounded-[12px]" style={{ background: 'var(--surface-alt)' }}>
+        <div ref={navRef} className="slide-tabs flex items-center gap-0.5 sm:gap-1 p-1 rounded-[12px]" style={{ background: 'var(--surface-alt)' }}>
           {navItems.map(item => (
             <button
               key={item.path}
               onClick={() => router.push(item.path)}
-              className={`px-3 sm:px-5 py-2 rounded-[9px] text-xs sm:text-sm font-medium border-none cursor-pointer transition-all duration-200 ${
-                pathname === item.path
-                  ? 'bg-[var(--surface)] text-[var(--text)]'
-                  : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text)]'
-              }`}
-              style={pathname === item.path ? { boxShadow: 'var(--shadow-sm)' } : {}}
+              data-active={pathname === item.path ? '' : undefined}
+              aria-current={pathname === item.path ? 'page' : undefined}
+              className="slide-tab px-3 sm:px-5 py-2 rounded-[9px] text-xs sm:text-sm font-medium"
             >{item.label}</button>
           ))}
           <button onClick={handleLogout}
-            className="px-3 sm:px-5 py-2 rounded-[9px] text-xs sm:text-sm font-medium border-none cursor-pointer bg-transparent transition-all duration-200 hover:text-[var(--text)]"
+            className="slide-tab px-3 sm:px-5 py-2 rounded-[9px] text-xs sm:text-sm font-medium"
             style={{ color: 'var(--text-tertiary)' }}
           >Salir</button>
         </div>

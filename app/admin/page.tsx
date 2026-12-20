@@ -4,12 +4,14 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Booking } from '@/lib/types'
 import { MONTHS_ES } from '@/lib/helpers'
+import { useSlidingIndicator } from '@/components/ui/useSlidingIndicator'
 
 export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [allBookings, setAllBookings] = useState<{ id: string; datetime: string; status: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming')
+  const tabsRef = useSlidingIndicator<HTMLDivElement>(`${filter}|${loading}`)
   // Per-row cancel UX: 2-step confirm + which booking is mid-cancel + error.
   // The actual cancel now deletes the GCal event and emails the guest, so a
   // misclick has user-visible consequences — confirm before firing.
@@ -134,10 +136,12 @@ export default function AdminPage() {
             Agendar
           </a>
         </div>
-        <div className="pill-tabs">
+        <div ref={tabsRef} className="pill-tabs slide-tabs">
           {(['upcoming', 'past', 'cancelled'] as const).map(f => (
             <button key={f} onClick={() => setFilter(f)}
-              className={`pill-tab ${filter === f ? 'active' : ''}`}>
+              data-active={filter === f ? '' : undefined}
+              aria-pressed={filter === f}
+              className="pill-tab slide-tab">
               {f === 'upcoming' ? 'Próximas' : f === 'past' ? 'Pasadas' : 'Canceladas'}
             </button>
           ))}
